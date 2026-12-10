@@ -22,7 +22,11 @@ import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
 
-@Mod(modid = FortuneOres.MODID, name = FortuneOres.NAME, version = FortuneOres.VERSION)
+@Mod(
+    modid = FortuneOres.MODID,
+    name = FortuneOres.NAME,
+    version = FortuneOres.VERSION,
+    guiFactory = "com.marrybye.fortuneores.client.FortuneGuiFactory")
 public class FortuneOres {
 
     /**
@@ -134,6 +138,11 @@ public class FortuneOres {
     @EventHandler
     public void preInit(FMLPreInitializationEvent event) {
         config = new Config(new Configuration(event.getSuggestedConfigurationFile()));
+        if (event.getSide()
+            .isClient()) {
+            com.marrybye.configui.api.ConfigUiRegistry
+                .register(new com.marrybye.fortuneores.client.FortuneConfigProvider());
+        }
 
         // An ore the config switched off is not registered anywhere: no ore-dictionary entry, no smelting recipe, no
         // icon on the atlas and no generated block. With every ore off the mod registers no content at all rather than

@@ -17,7 +17,10 @@ import net.minecraftforge.common.config.Configuration;
  */
 public class Config {
 
+    public static Configuration configuration;
+
     public Config(Configuration config) {
+        configuration = config;
         config.load();
 
         FortuneOres.allowProcessing = config.get("AAAGeneral", "AllowProcessing", true)
@@ -360,5 +363,34 @@ public class Config {
                 entry.substring(sep + 1)
                     .trim());
         }
+    }
+
+    public static void save() {
+        if (configuration == null) {
+            return;
+        }
+
+        configuration.get("AAAGeneral", "AllowProcessing", true, "Enable ore processing integration.")
+            .set(FortuneOres.allowProcessing);
+        configuration.get("AAAGeneral", "RequireRegisteredMaterial", true, "Require a registered material.")
+            .set(FortuneOres.requireRegisteredMaterial);
+        configuration.get("AAAGeneral", "StrictOreGenSuppression", true, "Deny foreign ore placement.")
+            .set(FortuneOres.strictOreGenSuppression);
+        configuration.get("AAAGeneral", "DeepslateBlockId", "etfuturum:deepslate", "Deepslate block id.")
+            .set(FortuneOres.deepslateBlockId == null ? "" : FortuneOres.deepslateBlockId);
+        configuration.get("AAAGeneral", "DeepslateMaxY", 22, "Deepslate maximum height.")
+            .set(FortuneOres.deepslateMaxY);
+        configuration.get("AAAGeneral", "TechModIntegration", true, "Enable tech mod processing.")
+            .set(FortuneOres.techModIntegration);
+        configuration.get("AAAGeneral", "MachineOutputMultiplier", 1, "Machine output multiplier.")
+            .set(FortuneOres.machineOutputMultiplier);
+        configuration.get("AAAGeneral", "TinkersIntegration", true, "Enable Tinkers' Construct integration.")
+            .set(FortuneOres.tinkersIntegration);
+        configuration.get("AAAGeneral", "ThaumcraftIntegration", true, "Enable Thaumcraft integration.")
+            .set(FortuneOres.thaumcraftIntegration);
+        configuration.get("AAAGeneral", "OreDictTooltips", true, "Show ore dictionary tooltips.")
+            .set(FortuneOres.oreDictTooltips);
+
+        configuration.save();
     }
 }

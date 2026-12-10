@@ -8,6 +8,6 @@
   "version": "${modVersion}",
   "mcversion": "${minecraftVersion}",
   "requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify"],
-  "dependencies": ["NotEnoughItems", "TConstruct", "etfuturum"],
+  "dependencies": ["NotEnoughItems", "TConstruct", "etfuturum", "configui"],
   "useDependencyInformation": false
 }]
