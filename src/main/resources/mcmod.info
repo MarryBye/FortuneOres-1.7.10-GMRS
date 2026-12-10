@@ -5,6 +5,9 @@
   "authors": ["ClaudeAI", "MarryBye"],
   "credits": "Based on the original FortuneOres by DemoXin and KurtusReto.",
   "url": "https://github.com/MarryBye/fortune-ores-redropped",
-  "version": "1.2.0",
-  "mcversion": "1.7.10"
+  "version": "${modVersion}",
+  "mcversion": "${minecraftVersion}",
+  "requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify"],
+  "dependencies": ["NotEnoughItems", "TConstruct", "etfuturum"],
+  "useDependencyInformation": false
 }]
