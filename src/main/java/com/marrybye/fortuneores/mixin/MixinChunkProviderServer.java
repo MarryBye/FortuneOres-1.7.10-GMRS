@@ -1,4 +1,4 @@
-package io.github.marrybye.mixin;
+package com.marrybye.fortuneores.mixin;
 
 import net.minecraft.world.chunk.IChunkProvider;
 import net.minecraft.world.gen.ChunkProviderServer;
@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-import io.github.marrybye.OreGenSuppressor;
+import com.marrybye.fortuneores.OreGenSuppressor;
 
 /**
  * Marks the window in which {@link MixinWorld} is allowed to deny ore placements.

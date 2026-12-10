@@ -1,4 +1,4 @@
-package io.github.marrybye;
+package com.marrybye.fortuneores;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemBlock;

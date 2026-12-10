@@ -1,4 +1,4 @@
-package io.github.marrybye;
+package com.marrybye.fortuneores;
 
 import java.util.ArrayList;
 

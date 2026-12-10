@@ -1,4 +1,4 @@
-package io.github.marrybye.mixin;
+package com.marrybye.fortuneores.mixin;
 
 import net.minecraft.block.Block;
 import net.minecraft.world.World;
@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import io.github.marrybye.OreGenSuppressor;
+import com.marrybye.fortuneores.OreGenSuppressor;
 
 /**
  * Denies the placement of a foreign ore block while a chunk is being generated, for every ore this mod generates

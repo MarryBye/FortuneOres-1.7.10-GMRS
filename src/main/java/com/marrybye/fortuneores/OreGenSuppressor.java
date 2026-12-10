@@ -1,4 +1,4 @@
-package io.github.marrybye;
+package com.marrybye.fortuneores;
 
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -134,7 +134,7 @@ public class OreGenSuppressor {
         }
     };
 
-    /** Called from {@link io.github.marrybye.mixin.MixinChunkProviderServer} around chunk population. */
+    /** Called from {@link com.marrybye.fortuneores.mixin.MixinChunkProviderServer} around chunk population. */
     public static void beginWorldGen() {
         if (!FortuneOres.strictOreGenSuppression) return;
         if (!blockTableBuilt) buildBlockTable();
