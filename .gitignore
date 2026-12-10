@@ -39,3 +39,7 @@ layout.json
 # Python bytecode from the texture tools
 __pycache__/
 *.pyc
+
+# Local agent files (not part of the repository)
+/.agents/
+/AGENTS.md
