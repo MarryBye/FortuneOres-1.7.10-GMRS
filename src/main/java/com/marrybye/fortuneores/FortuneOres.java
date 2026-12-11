@@ -26,6 +26,8 @@ import cpw.mods.fml.common.registry.GameRegistry;
     modid = FortuneOres.MODID,
     name = FortuneOres.NAME,
     version = FortuneOres.VERSION,
+    acceptedMinecraftVersions = "[1.7.10]",
+    dependencies = "required-after:gtnhlib@[0.12.17,);required-after:configui;required-after:unimixins",
     guiFactory = "com.marrybye.fortuneores.client.FortuneGuiFactory")
 public class FortuneOres {
 
