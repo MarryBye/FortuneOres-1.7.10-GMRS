@@ -3,6 +3,7 @@ package com.marrybye.fortuneores.client;
 import com.marrybye.configui.api.ConfigCategory;
 import com.marrybye.configui.api.ConfigScreenBuilder;
 import com.marrybye.configui.api.ConfigScreenProvider;
+import com.marrybye.configui.ui.UiIcons;
 import com.marrybye.fortuneores.Config;
 import com.marrybye.fortuneores.FortuneOres;
 
@@ -20,7 +21,8 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
 
     @Override
     public void build(ConfigScreenBuilder builder) {
-        ConfigCategory general = builder.category("general", "config.fortuneores.category.general");
+        ConfigCategory general = builder
+            .category("general", "config.fortuneores.category.general", UiIcons.DIAMOND_ORE);
         builder.bool(
             general,
             "config.fortuneores.allowProcessing",
@@ -59,7 +61,8 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
             0,
             255);
 
-        ConfigCategory integration = builder.category("integration", "config.fortuneores.category.integration");
+        ConfigCategory integration = builder
+            .category("integration", "config.fortuneores.category.integration", UiIcons.HOPPER);
         builder.bool(
             integration,
             "config.fortuneores.techModIntegration",
