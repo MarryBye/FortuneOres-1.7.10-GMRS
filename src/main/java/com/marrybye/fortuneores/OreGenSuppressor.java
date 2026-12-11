@@ -134,7 +134,7 @@ public class OreGenSuppressor {
         }
     };
 
-    /** Called from {@link com.marrybye.fortuneores.mixin.MixinChunkProviderServer} around chunk population. */
+    /** Called from {@link com.marrybye.fortuneores.mixins.MixinChunkProviderServer} around chunk population. */
     public static void beginWorldGen() {
         if (!FortuneOres.strictOreGenSuppression) return;
         if (!blockTableBuilt) buildBlockTable();

@@ -24,7 +24,7 @@ import cpw.mods.fml.common.eventhandler.SubscribeEvent;
  * The swap itself lives in the static {@link #swapDrops} because it has to run from two places:
  *
  * <ul>
- * <li>{@link com.marrybye.fortuneores.mixin.MixinBlock}, injected into {@code Block.getDrops} - the method
+ * <li>{@link com.marrybye.fortuneores.mixins.MixinBlock}, injected into {@code Block.getDrops} - the method
  * <em>every</em> drop path funnels through, including the machine miners (Mekanism's Digital Miner, quarries, ...) that
  * collect a block's drops themselves and never fire a Forge harvest event;</li>
  * <li>the {@link HarvestDropsEvent} handler below, which still covers the blocks whose class overrides

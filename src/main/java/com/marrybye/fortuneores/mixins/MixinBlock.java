@@ -1,4 +1,4 @@
-package com.marrybye.fortuneores.mixin;
+package com.marrybye.fortuneores.mixins;
 
 import java.util.ArrayList;
 
