@@ -67,6 +67,13 @@ public class Ore {
     /** Pickaxe tier required to harvest the generated ore block (0 = wood, 1 = stone, 2 = iron, 3 = diamond). */
     public int harvestLevel = 1;
 
+    /**
+     * The values this ore shipped with, captured after {@code setupOres()} and before the config file is read. The
+     * in-game screen uses them for Reset; without the snapshot, Reset would only restore whatever was loaded from the
+     * file.
+     */
+    public Defaults defaults;
+
     /** Lowest generation height in the given dimension, honouring the Nether/End overrides. */
     public int minYFor(int dimensionId) {
         if (dimensionId == -1 && netherMinY >= 0) return netherMinY;
@@ -251,5 +258,60 @@ public class Ore {
 
     public void addForeignBlockId(String id) {
         foreignBlockIds.add(id);
+    }
+
+    /** Takes the immutable snapshot the config screen resets to. */
+    public void captureDefaults() {
+        defaults = new Defaults(this);
+    }
+
+    /** Immutable copy of an ore's shipped configuration, taken before the config file overrides anything. */
+    public static final class Defaults {
+
+        public final boolean enableRawOre;
+        public final boolean enableOreGen;
+        public final int dropCount;
+        public final int dropCountMax;
+        public final int smeltCount;
+        public final int minY;
+        public final int maxY;
+        public final int veinSize;
+        public final int veinsPerChunk;
+        public final int veinChance;
+        public final int harvestLevel;
+        public final boolean spawnOverworld;
+        public final boolean spawnNether;
+        public final boolean spawnEnd;
+        public final int[] dimensionIds;
+        public final int netherMinY;
+        public final int netherMaxY;
+        public final int endMinY;
+        public final int endMaxY;
+        public final String[] biomeRules;
+        public final String[] foreignBlockIds;
+
+        private Defaults(Ore ore) {
+            enableRawOre = ore.enableRawOre;
+            enableOreGen = ore.enableOreGen;
+            dropCount = ore.dropCount;
+            dropCountMax = ore.dropCountMax;
+            smeltCount = ore.smeltCount;
+            minY = ore.minY;
+            maxY = ore.maxY;
+            veinSize = ore.veinSize;
+            veinsPerChunk = ore.veinsPerChunk;
+            veinChance = ore.veinChance;
+            harvestLevel = ore.harvestLevel;
+            spawnOverworld = ore.spawnOverworld;
+            spawnNether = ore.spawnNether;
+            spawnEnd = ore.spawnEnd;
+            dimensionIds = ore.dimensionIds.clone();
+            netherMinY = ore.netherMinY;
+            netherMaxY = ore.netherMaxY;
+            endMinY = ore.endMinY;
+            endMaxY = ore.endMaxY;
+            biomeRules = ore.biomeRules.clone();
+            foreignBlockIds = ore.foreignBlockIds.toArray(new String[0]);
+        }
     }
 }

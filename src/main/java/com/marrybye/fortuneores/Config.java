@@ -346,9 +346,16 @@ public class Config {
                 + "mod is not installed are ignored, and an entry is removed by deleting its line.")
             .getStringList();
 
+        applyForeignOreBlocks(configured);
+    }
+
+    /** Replaces the effective foreign ore block list; unresolved ids are looked up again on the next start. */
+    public static void applyForeignOreBlocks(String[] entries) {
         for (Ore ore : FortuneOres.oreStorage) ore.foreignBlockIds.clear();
 
-        for (String entry : configured) {
+        if (entries == null) return;
+
+        for (String entry : entries) {
             if (entry == null) continue;
 
             int sep = entry.indexOf('=');
@@ -363,6 +370,52 @@ public class Config {
                 entry.substring(sep + 1)
                     .trim());
         }
+    }
+
+    /** The effective foreign ore block list as one semicolon-separated string for the in-game screen. */
+    public static String foreignOreBlocksText() {
+        StringBuilder text = new StringBuilder();
+        for (Ore ore : FortuneOres.oreStorage) {
+            for (String id : ore.foreignBlockIds) {
+                if (text.length() > 0) text.append("; ");
+                text.append(ore.name)
+                    .append('=')
+                    .append(id);
+            }
+        }
+        return text.toString();
+    }
+
+    /** The shipped foreign ore block list, used as the screen's Reset value. */
+    public static String defaultForeignOreBlocksText() {
+        StringBuilder text = new StringBuilder();
+        for (Ore ore : FortuneOres.oreStorage) {
+            if (ore.defaults == null) continue;
+            for (String id : ore.defaults.foreignBlockIds) {
+                if (text.length() > 0) text.append("; ");
+                text.append(ore.name)
+                    .append('=')
+                    .append(id);
+            }
+        }
+        return text.toString();
+    }
+
+    /** Applies the semicolon-separated form edited in the screen. */
+    public static void applyForeignOreBlocksText(String text) {
+        if (text == null || text.trim()
+            .isEmpty()) {
+            applyForeignOreBlocks(new String[0]);
+            return;
+        }
+
+        String[] parts = text.split(";");
+        List<String> entries = new ArrayList<String>();
+        for (String part : parts) {
+            String entry = part.trim();
+            if (!entry.isEmpty()) entries.add(entry);
+        }
+        applyForeignOreBlocks(entries.toArray(new String[0]));
     }
 
     public static void save() {
@@ -382,15 +435,73 @@ public class Config {
             .set(FortuneOres.deepslateMaxY);
         configuration.get("AAAGeneral", "TechModIntegration", true, "Enable tech mod processing.")
             .set(FortuneOres.techModIntegration);
-        configuration.get("AAAGeneral", "MachineOutputMultiplier", 1, "Machine output multiplier.")
+        configuration.get("AAAGeneral", "MachineOutputMultiplier", 2, "Machine output multiplier.")
             .set(FortuneOres.machineOutputMultiplier);
-        configuration.get("AAAGeneral", "TinkersIntegration", true, "Enable Tinkers' Construct integration.")
+        configuration.get("AAAGeneral", "TinkersSmelteryIntegration", true, "Enable Tinkers' Construct integration.")
             .set(FortuneOres.tinkersIntegration);
-        configuration.get("AAAGeneral", "ThaumcraftIntegration", true, "Enable Thaumcraft integration.")
+        configuration.get("AAAGeneral", "ThaumcraftAspectIntegration", true, "Enable Thaumcraft integration.")
             .set(FortuneOres.thaumcraftIntegration);
-        configuration.get("AAAGeneral", "OreDictTooltips", true, "Show ore dictionary tooltips.")
+        configuration.get("AAAGeneral", "OreDictTooltips", false, "Show ore dictionary tooltips.")
             .set(FortuneOres.oreDictTooltips);
+        configuration.get("AAAGeneral", "ForeignOreBlocks", new String[0], "Foreign ore blocks handled by this mod.")
+            .set(currentForeignOreBlocks());
+
+        // Every ore's settings live in its own category, exactly as they are read back in the constructor.
+        for (Ore ore : FortuneOres.oreStorage) {
+            String cat = ore.name;
+            ore.enabled = ore.enableRawOre || ore.enableOreGen;
+
+            configuration.get(cat, "EnableRawOre", true, "Mined ores drop this mod's chunk.")
+                .set(ore.enableRawOre);
+            configuration.get(cat, "EnableOreGen", false, "Generate this mod's ore and suppress foreign ones.")
+                .set(ore.enableOreGen);
+            configuration.get(cat, "BaseDrop", ore.defaults == null ? 1 : ore.defaults.dropCount)
+                .set(ore.dropCount);
+            configuration.get(cat, "BaseDropMax", ore.defaults == null ? 1 : ore.defaults.dropCountMax)
+                .set(ore.dropCountMax);
+            configuration.get(cat, "SmeltCount", ore.defaults == null ? 1 : ore.defaults.smeltCount)
+                .set(ore.smeltCount);
+            configuration.get(cat, "OreMinY", ore.defaults == null ? 0 : ore.defaults.minY)
+                .set(ore.minY);
+            configuration.get(cat, "OreMaxY", ore.defaults == null ? 255 : ore.defaults.maxY)
+                .set(ore.maxY);
+            configuration.get(cat, "OreVeinSize", ore.defaults == null ? 1 : ore.defaults.veinSize)
+                .set(ore.veinSize);
+            configuration.get(cat, "OreVeinsPerChunk", ore.defaults == null ? 0 : ore.defaults.veinsPerChunk)
+                .set(ore.veinsPerChunk);
+            configuration.get(cat, "OreVeinChance", ore.defaults == null ? 100 : ore.defaults.veinChance)
+                .set(ore.veinChance);
+            configuration.get(cat, "OreHarvestLevel", ore.defaults == null ? 0 : ore.defaults.harvestLevel)
+                .set(ore.harvestLevel);
+            configuration.get(cat, "SpawnInOverworld", true, "Generate in the Overworld.")
+                .set(ore.spawnOverworld);
+            configuration.get(cat, "SpawnInNether", true, "Generate in the Nether.")
+                .set(ore.spawnNether);
+            configuration.get(cat, "SpawnInEnd", true, "Generate in the End.")
+                .set(ore.spawnEnd);
+            configuration.get(cat, "DimensionIds", new int[0], "Exact dimension whitelist.")
+                .set(ore.dimensionIds);
+            configuration.get(cat, "NetherMinY", -1, "Nether-only minimum height.")
+                .set(ore.netherMinY);
+            configuration.get(cat, "NetherMaxY", -1, "Nether-only maximum height.")
+                .set(ore.netherMaxY);
+            configuration.get(cat, "EndMinY", -1, "End-only minimum height.")
+                .set(ore.endMinY);
+            configuration.get(cat, "EndMaxY", -1, "End-only maximum height.")
+                .set(ore.endMaxY);
+            configuration.get(cat, "Biomes", new String[0], "Biome rules for this ore.")
+                .set(ore.biomeRules);
+        }
 
         configuration.save();
+    }
+
+    /** The effective foreign ore block list in the {@code OreName=modid:block[:meta]} form of the config file. */
+    private static String[] currentForeignOreBlocks() {
+        List<String> entries = new ArrayList<String>();
+        for (Ore ore : FortuneOres.oreStorage) {
+            for (String id : ore.foreignBlockIds) entries.add(ore.name + "=" + id);
+        }
+        return entries.toArray(new String[0]);
     }
 }
