@@ -40,5 +40,5 @@ dependencies {
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:Angelica:2.2.52:dev")
     runtimeOnlyNonPublishable("com.github.GTNewHorizons:lwjgl3ify:3.1.1:dev")
 
-    implementation("com.github.MarryBye:ConfigUI-1.7.10-GMRS:1.2.1:dev")
+    implementation("com.github.MarryBye:ConfigUI-1.7.10-GMRS:1.2.2:dev")
 }
