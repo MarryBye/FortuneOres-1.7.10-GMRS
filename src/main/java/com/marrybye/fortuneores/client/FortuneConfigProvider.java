@@ -99,6 +99,5 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
             true);
 
         builder.onSave(Config::save);
-        builder.onReset(Config::save);
     }
 }
