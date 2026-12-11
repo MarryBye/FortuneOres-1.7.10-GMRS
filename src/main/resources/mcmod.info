@@ -1,13 +1,21 @@
-[{
-  "modid": "fortuneores",
-  "name": "Fortune Ores Redropped",
-  "description": "Every ore generates as its own block in stone, deepslate, netherrack and end stone, and breaks into an ore chunk that supports Fortune and Silk Touch. Ores from Minecraft and other mods are either replaced outright or turned into chunks when mined, configurable per ore.",
-  "authors": ["ClaudeAI", "MarryBye"],
-  "credits": "Based on the original FortuneOres by DemoXin and KurtusReto.",
-  "url": "https://github.com/MarryBye/FortuneOres-1.7.10-GMRS",
-  "version": "${modVersion}",
-  "mcversion": "${minecraftVersion}",
-  "requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify", "configui"],
-  "dependencies": ["NotEnoughItems", "TConstruct", "etfuturum"],
-  "useDependencyInformation": false
-}]
+{
+	"modListVersion": 2,
+	"modList": [{
+		"modid": "${modId}",
+		"name": "${modName}",
+		"description": "Every ore generates as its own block in stone, deepslate, netherrack and end stone, and breaks into an ore chunk that supports Fortune and Silk Touch. Ores from Minecraft and other mods are either replaced outright or turned into chunks when mined, configurable per ore.",
+		"version": "${modVersion}",
+		"mcversion": "${minecraftVersion}",
+		"url": "https://github.com/MarryBye/FortuneOres-1.7.10-GMRS",
+		"updateUrl": "",
+		"authorList": ["MarryBye"],
+		"credits": "Based on the original FortuneOres by DemoXin and KurtusReto.",
+		"logoFile": "",
+		"screenshots": [],
+		"parent": "",
+		"requiredMods": ["gtnhlib", "hodgepodge", "angelica", "lwjgl3ify", "configui"],
+		"dependencies": ["NotEnoughItems", "TConstruct", "etfuturum"],
+		"dependants": [],
+		"useDependencyInformation": false
+	}]
+}
