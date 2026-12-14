@@ -666,3 +666,6 @@ config.fortuneores.ore.endMaxY=Макс. высота в Краю
 config.fortuneores.ore.endMaxY.tooltip=Максимальная высота только для Края. -1 использует общую максимальную высоту.
 config.fortuneores.ore.biomes=Биомы
 config.fortuneores.ore.biomes.tooltip=Правила биомов через точку с запятой. Пусто означает все биомы. Пример: type:MOUNTAIN; !type:OCEAN.
+
+config.fortuneores.debugLogging=Отладочные логи
+config.fortuneores.debugLogging.tooltip=Выводить отладочные сообщения в лог (по умолчанию выкл.).

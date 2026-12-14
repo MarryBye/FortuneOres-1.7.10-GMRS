@@ -666,3 +666,6 @@ config.fortuneores.ore.endMaxY=End Maximum Height
 config.fortuneores.ore.endMaxY.tooltip=End-only maximum height. -1 uses Maximum Height.
 config.fortuneores.ore.biomes=Biomes
 config.fortuneores.ore.biomes.tooltip=Biome rules, separated by semicolons. Empty means every biome. Example: type:MOUNTAIN; !type:OCEAN.
+
+config.fortuneores.debugLogging=Debug Logging
+config.fortuneores.debugLogging.tooltip=Write diagnostic messages to the log (off by default).

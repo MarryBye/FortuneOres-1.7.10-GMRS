@@ -118,6 +118,13 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
             () -> FortuneOres.oreDictTooltips,
             value -> FortuneOres.oreDictTooltips = value,
             false);
+        builder.bool(
+            general,
+            "config.fortuneores.debugLogging",
+            "config.fortuneores.debugLogging.tooltip",
+            () -> Config.debugLogging,
+            value -> Config.debugLogging = value,
+            false);
 
         builder.onSave(Config::save);
     }

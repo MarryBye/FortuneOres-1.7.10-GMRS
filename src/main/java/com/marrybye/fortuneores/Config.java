@@ -18,6 +18,7 @@ import net.minecraftforge.common.config.Configuration;
 public class Config {
 
     public static Configuration configuration;
+    public static boolean debugLogging = false;
 
     public Config(Configuration config) {
         configuration = config;
@@ -125,6 +126,9 @@ public class Config {
                 + "to every item in the pack, not only this mod's, which is why it is off by default - NEI and most "
                 + "inspection mods already show the same information on request. Turn on to see at a glance which "
                 + "names an ore chunk carries.")
+            .getBoolean(false);
+        Config.debugLogging = config
+            .get("AAAGeneral", "DebugLogging", false, "Write diagnostic messages to the log (off by default).")
             .getBoolean(false);
 
         readForeignOreBlocks(config);
@@ -443,6 +447,8 @@ public class Config {
             .set(FortuneOres.thaumcraftIntegration);
         configuration.get("AAAGeneral", "OreDictTooltips", false, "Show ore dictionary tooltips.")
             .set(FortuneOres.oreDictTooltips);
+        configuration.get("AAAGeneral", "DebugLogging", false, "Write diagnostic messages to the log.")
+            .set(Config.debugLogging);
         configuration.get("AAAGeneral", "ForeignOreBlocks", new String[0], "Foreign ore blocks handled by this mod.")
             .set(currentForeignOreBlocks());
 
