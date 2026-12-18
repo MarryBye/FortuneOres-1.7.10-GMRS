@@ -4,16 +4,16 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.marrybye.configui.api.ConfigCategory;
-import com.marrybye.configui.api.ConfigScreenBuilder;
-import com.marrybye.configui.api.ConfigScreenProvider;
-import com.marrybye.configui.ui.UiIcons;
 import com.marrybye.fortuneores.BiomeFilter;
 import com.marrybye.fortuneores.Config;
 import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.Ore;
+import com.marrybye.mbui.api.MbConfigCategory;
+import com.marrybye.mbui.api.MbConfigScreenBuilder;
+import com.marrybye.mbui.api.MbConfigScreenProvider;
+import com.marrybye.mbui.ui.UiIcons;
 
-public class FortuneConfigProvider implements ConfigScreenProvider {
+public class FortuneConfigProvider implements MbConfigScreenProvider {
 
     @Override
     public String getModId() {
@@ -26,8 +26,8 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
     }
 
     @Override
-    public void build(ConfigScreenBuilder builder) {
-        ConfigCategory general = builder
+    public void build(MbConfigScreenBuilder builder) {
+        MbConfigCategory general = builder
             .category("general", "config.fortuneores.category.general", UiIcons.DIAMOND_ORE);
         builder.bool(
             general,
@@ -74,12 +74,12 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
             Config::applyForeignOreBlocksText,
             Config.defaultForeignOreBlocksText());
 
-        ConfigCategory ores = builder.category("ores", "config.fortuneores.category.ores", UiIcons.DIAMOND_ORE);
+        MbConfigCategory ores = builder.category("ores", "config.fortuneores.category.ores", UiIcons.DIAMOND_ORE);
         for (Ore ore : FortuneOres.oreStorage) {
             buildOre(builder, ores, ore);
         }
 
-        ConfigCategory integration = builder
+        MbConfigCategory integration = builder
             .category("integration", "config.fortuneores.category.integration", UiIcons.HOPPER);
         builder.bool(
             integration,
@@ -129,10 +129,10 @@ public class FortuneConfigProvider implements ConfigScreenProvider {
         builder.onSave(Config::save);
     }
 
-    private void buildOre(ConfigScreenBuilder builder, ConfigCategory parent, final Ore ore) {
+    private void buildOre(MbConfigScreenBuilder builder, MbConfigCategory parent, final Ore ore) {
         Ore.Defaults defaults = ore.defaults;
         String slug = ore.name.toLowerCase(Locale.ROOT);
-        ConfigCategory category = builder.category(parent, "ore." + slug, "tile.fortuneores.ore." + slug + ".name");
+        MbConfigCategory category = builder.category(parent, "ore." + slug, "tile.fortuneores.ore." + slug + ".name");
 
         builder.bool(
             category,

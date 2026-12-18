@@ -27,7 +27,7 @@ import cpw.mods.fml.common.registry.GameRegistry;
     name = FortuneOres.NAME,
     version = FortuneOres.VERSION,
     acceptedMinecraftVersions = "[1.7.10]",
-    dependencies = "required-after:gtnhlib@[0.12.17,);required-after:configui;required-after:unimixins",
+    dependencies = "required-after:gtnhlib@[0.12.17,);required-after:mbui;required-after:unimixins",
     guiFactory = "com.marrybye.fortuneores.client.FortuneGuiFactory")
 public class FortuneOres {
 
@@ -142,8 +142,7 @@ public class FortuneOres {
         config = new Config(new Configuration(event.getSuggestedConfigurationFile()));
         if (event.getSide()
             .isClient()) {
-            com.marrybye.configui.api.ConfigUiRegistry
-                .register(new com.marrybye.fortuneores.client.FortuneConfigProvider());
+            com.marrybye.mbui.api.MbUiRegistry.register(new com.marrybye.fortuneores.client.FortuneConfigProvider());
         }
 
         // An ore the config switched off is not registered anywhere: no ore-dictionary entry, no smelting recipe, no
