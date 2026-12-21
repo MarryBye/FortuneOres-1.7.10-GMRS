@@ -1,9 +1,15 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.ore;
 
 import java.util.ArrayList;
+import java.util.Locale;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
+
+import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.common.config.OreGenMode;
+import com.marrybye.fortuneores.common.world.BiomeFilter;
+import com.marrybye.fortuneores.common.world.OreSwapper;
 
 public class Ore {
 
@@ -11,7 +17,8 @@ public class Ore {
     public String texture;
     public int meta;
     /**
-     * Derived from the config: {@code enableRawOre || enableOreGen}. Says nothing about the pack having the material.
+     * Derived from the config: {@code enableRawOre || genMode == CUSTOM}. Says nothing about the pack having the
+     * material.
      */
     public boolean enabled;
     /**
@@ -25,12 +32,17 @@ public class Ore {
     /** Swap the drops of a matching mined ore block (this mod's, vanilla, or another mod's) to this ore's chunk. */
     public boolean enableRawOre = true;
     /**
-     * Generate this mod's own ore block AND suppress the same ore type from Minecraft and every other mod. Off by
-     * default: the shipped setup leaves the pack's own world generation alone and only turns its ores into chunks.
+     * World-generation mode: {@link OreGenMode#VANILLA} leaves foreign generation untouched and generates no own veins,
+     * {@link OreGenMode#CUSTOM} generates own veins and suppresses foreign generation, and {@link OreGenMode#DISABLED}
+     * suppresses foreign generation without generating own veins or registering own blocks.
      */
-    public boolean enableOreGen;
+    public OreGenMode genMode = OreGenMode.VANILLA;
+    /** Apply the Fortune enchantment to this ore's chunk drops. */
+    public boolean enableFortune = true;
+    /** Maximum chunks with Fortune, or 0 for no cap. */
+    public int maxDropWithFortune = 0;
 
-    // ---- World generation (every ore generates its own block when {@link #enableOreGen} is on) --------------------
+    // ---- World generation (every ore generates its own block when genMode == CUSTOM) -----------------------------
     public int minY = 4;
     public int maxY = 32;
     public int veinSize = 6;
@@ -83,9 +95,16 @@ public class Ore {
 
     /** Highest generation height in the given dimension, honouring the Nether/End overrides. */
     public int maxYFor(int dimensionId) {
-        if (dimensionId == -1 && netherMaxY >= 0) return netherMaxY;
-        if (dimensionId == 1 && endMaxY >= 0) return endMaxY;
-        return maxY;
+        int minimum = minYFor(dimensionId);
+        int maximum;
+        if (dimensionId == -1 && netherMaxY >= 0) {
+            maximum = netherMaxY;
+        } else if (dimensionId == 1 && endMaxY >= 0) {
+            maximum = endMaxY;
+        } else {
+            maximum = maxY;
+        }
+        return Math.max(minimum, maximum);
     }
 
     /**
@@ -97,14 +116,24 @@ public class Ore {
         return enabled && materialFound;
     }
 
-    /** Whether this ore generates its own block and suppresses the foreign ores of the same type. */
+    /** Whether this ore generates its own block. */
     public boolean generates() {
-        return enableOreGen && materialFound;
+        return genMode == OreGenMode.CUSTOM && materialFound;
+    }
+
+    /** Whether this ore suppresses the same ore type from Minecraft and every other mod. */
+    public boolean suppressesForeignGen() {
+        return genMode == OreGenMode.CUSTOM || genMode == OreGenMode.DISABLED;
     }
 
     /** Whether mining a matching foreign ore block should pay out this ore's chunks. */
     public boolean swapsDrops() {
         return enableRawOre && materialFound;
+    }
+
+    /** True when one mined block can drop more than one chunk, so its chunk needs a neutral ore-dictionary tag. */
+    public boolean isMultiDrop() {
+        return dropCount > 1 || dropCountMax > 1;
     }
 
     /**
@@ -135,14 +164,23 @@ public class Ore {
     public boolean usesHost(OreHost host) {
         if (!generates()) return false;
 
+        boolean customDimensions = usesCustomDimensions();
         switch (host) {
             case NETHERRACK:
-                return allowsDimension(-1);
+                return allowsDimension(-1) || customDimensions;
             case ENDSTONE:
-                return allowsDimension(1);
+                return allowsDimension(1) || customDimensions;
             default:
-                return usesOverworldHosts();
+                return usesOverworldHosts() || customDimensions;
         }
+    }
+
+    /** True when {@link #dimensionIds} contains an id other than the vanilla Overworld, Nether or End. */
+    private boolean usesCustomDimensions() {
+        for (int id : dimensionIds) {
+            if (id != 0 && id != -1 && id != 1) return true;
+        }
+        return false;
     }
 
     /** True when this ore generates in any dimension the stone/deepslate variants host. */
@@ -164,15 +202,19 @@ public class Ore {
     public int smeltCount;
 
     public float xpSmelt;
+    /** Whether mining this ore drops the configured experience range. */
+    public boolean enableXpDrop = true;
+    /** Lower bound of experience dropped when a player mines this ore block. */
     public int xpDropMin;
+    /** Upper bound of experience dropped when a player mines this ore block. */
     public int xpDropMax;
 
     public boolean oreDicted;
 
     /**
      * Vanilla ores (coal, diamond, redstone, lapis) drop a finished item instead of an ore-dicted ItemBlock, so they
-     * cannot be matched through the ore dictionary like metals. Instead they are matched directly against these blocks
-     * in {@link OreSwapper}, and their chunk is smelted into {@link #vanillaSmeltResult}.
+     * are also matched directly against these blocks in {@link OreSwapper} in addition to their ore-dictionary names,
+     * and their chunk is smelted into {@link #vanillaSmeltResult}.
      */
     public boolean isVanilla;
     public Block[] vanillaBlocks;
@@ -190,7 +232,7 @@ public class Ore {
     public ArrayList<String> oreNames;
     /**
      * How many leading {@link #oreNames} entries come from the ore's own name; everything after them was added by
-     * {@code FortuneOres#addAlias} and is an alias. Two ores may legitimately share a name that way (Rutile carries
+     * {@code OreCatalog} aliases and is an alias. Two ores may legitimately share a name that way (Rutile carries
      * {@code oreTitanium} so it can be processed as titanium), and {@link #isAlias} is what lets the ore owning the
      * name outright win over the one merely aliasing it.
      */
@@ -208,7 +250,7 @@ public class Ore {
 
     public Ore(String oreName, int oreMeta) {
         name = oreName;
-        texture = oreName.toLowerCase();
+        texture = oreName.toLowerCase(Locale.ROOT);
         meta = oreMeta;
 
         dropCount = 1;
@@ -269,7 +311,12 @@ public class Ore {
     public static final class Defaults {
 
         public final boolean enableRawOre;
-        public final boolean enableOreGen;
+        public final OreGenMode genMode;
+        public final boolean enableFortune;
+        public final int maxDropWithFortune;
+        public final boolean enableXpDrop;
+        public final int xpDropMin;
+        public final int xpDropMax;
         public final int dropCount;
         public final int dropCountMax;
         public final int smeltCount;
@@ -292,7 +339,12 @@ public class Ore {
 
         private Defaults(Ore ore) {
             enableRawOre = ore.enableRawOre;
-            enableOreGen = ore.enableOreGen;
+            genMode = ore.genMode;
+            enableFortune = ore.enableFortune;
+            maxDropWithFortune = ore.maxDropWithFortune;
+            enableXpDrop = ore.enableXpDrop;
+            xpDropMin = ore.xpDropMin;
+            xpDropMax = ore.xpDropMax;
             dropCount = ore.dropCount;
             dropCountMax = ore.dropCountMax;
             smeltCount = ore.smeltCount;

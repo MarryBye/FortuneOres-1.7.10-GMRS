@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-import com.marrybye.fortuneores.OreSwapper;
+import com.marrybye.fortuneores.common.world.OreSwapper;
 
 /**
  * Swaps a mined ore block's drops for this mod's chunks inside {@code Block#getDrops}.
@@ -28,7 +28,7 @@ import com.marrybye.fortuneores.OreSwapper;
  * The injection lands on {@code Block}'s own implementation, so it reaches every ore block that does not override
  * {@code getDrops} - all vanilla ores and the overwhelming majority of modded ones. A block whose class replaces
  * {@code getDrops} entirely is still handled by the harvest-event fallback in {@link OreSwapper} when a player mines
- * it. This mod's own {@link com.marrybye.fortuneores.BlockFortuneOre} overrides {@code getDrops} and already
+ * it. This mod's own {@link com.marrybye.fortuneores.common.ore.BlockFortuneOre} overrides {@code getDrops} and already
  * returns chunks, so it is unaffected either way.
  */
 @Mixin(Block.class)
@@ -38,6 +38,8 @@ public class MixinBlock {
     @Inject(method = "getDrops", at = @At("RETURN"), remap = false)
     private void fortuneores$swapOreDrops(World world, int x, int y, int z, int metadata, int fortune,
         CallbackInfoReturnable<ArrayList<ItemStack>> cir) {
+        if (world == null) return;
+        if (!OreSwapper.isReady()) return;
         ArrayList<ItemStack> drops = cir.getReturnValue();
         if (drops == null || drops.isEmpty()) return;
 

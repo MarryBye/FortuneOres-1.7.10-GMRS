@@ -1,7 +1,8 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.world;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.world.biome.BiomeGenBase;
 import net.minecraftforge.common.BiomeDictionary;
@@ -84,7 +85,7 @@ public final class BiomeFilter {
     private static BiomeDictionary.Type resolveType(String oreName, String name) {
         String trimmed = name.trim();
         try {
-            return BiomeDictionary.Type.valueOf(trimmed.toUpperCase());
+            return BiomeDictionary.Type.valueOf(trimmed.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException unknown) {
             FMLLog.warning(
                 "[FortuneOres] %s: unknown biome type '%s' in its Biomes list; rule ignored.",
@@ -114,7 +115,7 @@ public final class BiomeFilter {
 
     /** Biome names are compared without case, spaces or underscores, so "Extreme Hills" == "extreme_hills". */
     private static String normalise(String name) {
-        return name.toLowerCase()
+        return name.toLowerCase(Locale.ROOT)
             .replace(" ", "")
             .replace("_", "");
     }

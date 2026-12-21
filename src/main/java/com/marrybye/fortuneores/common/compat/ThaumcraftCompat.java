@@ -1,10 +1,16 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.compat;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
+
+import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.common.config.Config;
+import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
+import com.marrybye.fortuneores.common.ore.Ore;
+import com.marrybye.fortuneores.common.ore.OreHost;
 
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -35,7 +41,7 @@ public final class ThaumcraftCompat {
 
     /** Registers the aspects of every enabled ore's chunk and ore blocks. Called from {@link FortuneOres#postInit}. */
     public static void register() {
-        if (!FortuneOres.thaumcraftIntegration) return;
+        if (!Config.thaumcraftIntegration) return;
         if (!Loader.isModLoaded(MODID)) return;
 
         Aspects aspects = Aspects.create();
@@ -73,6 +79,7 @@ public final class ThaumcraftCompat {
 
             int offset = ore.meta % BlockFortuneOre.GROUP_SIZE;
             for (OreHost host : OreHost.values()) {
+                if (!ore.usesHost(host)) continue;
                 Block block = host.blockFor(ore);
                 if (block == null) continue;
 

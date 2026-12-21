@@ -1,7 +1,8 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.ore;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 import java.util.Random;
 
 import net.minecraft.block.Block;
@@ -11,9 +12,11 @@ import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
-import net.minecraft.util.MathHelper;
 import net.minecraft.world.IBlockAccess;
 import net.minecraft.world.World;
+
+import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.common.config.OreGenMode;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
@@ -28,10 +31,8 @@ import cpw.mods.fml.relauncher.SideOnly;
  */
 public class BlockFortuneOre extends Block {
 
-    /** Materials per block: 4 bits of metadata → 16 ores. Group = ore.meta / 16, block metadata = ore.meta % 16. */
+    /** Materials per block: 4 bits of metadata carry 16 ores. Group = ore.meta / 16, block metadata = ore.meta % 16. */
     public static final int GROUP_SIZE = 16;
-
-    private static final Random XP_RAND = new Random();
 
     private final OreHost host;
     private final int group;
@@ -52,6 +53,14 @@ public class BlockFortuneOre extends Block {
         setCreativeTab(FortuneOres.creativeTab);
         setBlockName("fortuneores." + host.infix);
 
+        for (int i = 0; i < GROUP_SIZE; i++) {
+            Ore ore = oreForOffset(i);
+            if (ore != null) setHarvestLevel("pickaxe", ore.harvestLevel, i);
+        }
+    }
+
+    /** Applies the current configured harvest levels to every ore carried by this block. */
+    public void refreshHarvestLevels() {
         for (int i = 0; i < GROUP_SIZE; i++) {
             Ore ore = oreForOffset(i);
             if (ore != null) setHarvestLevel("pickaxe", ore.harvestLevel, i);
@@ -83,22 +92,36 @@ public class BlockFortuneOre extends Block {
         int m = clampMeta(meta);
 
         Ore ore = oreForOffset(m);
-        if (ore == null || !ore.isActive()) {
-            // Chunk disabled/unknown: fall back to dropping the ore block itself so nothing is lost.
+        if (ore == null) {
             drops.add(new ItemStack(this, 1, m));
             return drops;
         }
+        Random rand = world != null ? world.rand : new Random();
+        if (!ore.swapsDrops()) {
+            if (ore.isVanilla && ore.genMode == OreGenMode.CUSTOM && ore.vanillaSmeltResult != null) {
+                int count = Drops.rollChunks(ore, fortune, rand);
+                Drops.addStackedDrops(
+                    drops,
+                    ore.vanillaSmeltResult.getItem(),
+                    ore.vanillaSmeltResult.getItemDamage(),
+                    count);
+            } else {
+                drops.add(new ItemStack(this, 1, m));
+            }
+            return drops;
+        }
 
-        int count = Drops.rollChunks(ore, fortune, world.rand);
-        for (int i = 0; i < count; i++) drops.add(new ItemStack(FortuneOres.itemChunk, 1, ore.meta));
+        int count = Drops.rollChunks(ore, fortune, rand);
+        Drops.addStackedDrops(drops, FortuneOres.itemChunk, ore.meta, count);
         return drops;
     }
 
     @Override
     public int getExpDrop(IBlockAccess world, int meta, int fortune) {
         Ore ore = oreForOffset(clampMeta(meta));
-        if (ore == null || ore.xpDropMax <= 0) return 0;
-        return MathHelper.getRandomIntegerInRange(XP_RAND, ore.xpDropMin, ore.xpDropMax);
+        if (ore == null) return 0;
+        Random rand = world instanceof World ? ((World) world).rand : new Random();
+        return Drops.rollXp(ore, rand);
     }
 
     @SideOnly(Side.CLIENT)
@@ -132,7 +155,7 @@ public class BlockFortuneOre extends Block {
     /** Unlocalized suffix (the ore name) for an item stack of this block, used by {@link ItemBlockFortuneOre}. */
     public String nameSuffix(int meta) {
         Ore ore = oreForOffset(clampMeta(meta));
-        return ore != null ? ore.name.toLowerCase() : "unknown";
+        return ore != null ? ore.name.toLowerCase(Locale.ROOT) : "unknown";
     }
 
     @SuppressWarnings({ "unchecked", "rawtypes" })

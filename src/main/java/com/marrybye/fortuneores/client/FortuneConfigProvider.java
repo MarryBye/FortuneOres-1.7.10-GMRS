@@ -4,15 +4,20 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
 
-import com.marrybye.fortuneores.BiomeFilter;
-import com.marrybye.fortuneores.Config;
 import com.marrybye.fortuneores.FortuneOres;
-import com.marrybye.fortuneores.Ore;
+import com.marrybye.fortuneores.common.config.Config;
+import com.marrybye.fortuneores.common.config.OreGenMode;
+import com.marrybye.fortuneores.common.ore.Ore;
+import com.marrybye.fortuneores.common.world.BiomeFilter;
 import com.marrybye.mbui.api.MbConfigCategory;
 import com.marrybye.mbui.api.MbConfigScreenBuilder;
 import com.marrybye.mbui.api.MbConfigScreenProvider;
 import com.marrybye.mbui.ui.UiIcons;
 
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+@SideOnly(Side.CLIENT)
 public class FortuneConfigProvider implements MbConfigScreenProvider {
 
     @Override
@@ -33,36 +38,36 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             general,
             "config.fortuneores.allowProcessing",
             "config.fortuneores.allowProcessing.tooltip",
-            () -> FortuneOres.allowProcessing,
-            value -> FortuneOres.allowProcessing = value,
+            () -> Config.allowProcessing,
+            value -> Config.allowProcessing = value,
             true);
         builder.bool(
             general,
             "config.fortuneores.requireRegisteredMaterial",
             "config.fortuneores.requireRegisteredMaterial.tooltip",
-            () -> FortuneOres.requireRegisteredMaterial,
-            value -> FortuneOres.requireRegisteredMaterial = value,
+            () -> Config.requireRegisteredMaterial,
+            value -> Config.requireRegisteredMaterial = value,
             true);
         builder.bool(
             general,
             "config.fortuneores.strictOreGenSuppression",
             "config.fortuneores.strictOreGenSuppression.tooltip",
-            () -> FortuneOres.strictOreGenSuppression,
-            value -> FortuneOres.strictOreGenSuppression = value,
+            () -> Config.strictOreGenSuppression,
+            value -> Config.strictOreGenSuppression = value,
             true);
         builder.string(
             general,
             "config.fortuneores.deepslateBlockId",
             "config.fortuneores.deepslateBlockId.tooltip",
-            () -> FortuneOres.deepslateBlockId,
-            value -> FortuneOres.deepslateBlockId = value,
+            () -> Config.deepslateBlockId,
+            value -> Config.deepslateBlockId = value,
             "etfuturum:deepslate");
         builder.integer(
             general,
             "config.fortuneores.deepslateMaxY",
             "config.fortuneores.deepslateMaxY.tooltip",
-            () -> FortuneOres.deepslateMaxY,
-            value -> FortuneOres.deepslateMaxY = clamp(value, 0, 255),
+            () -> Config.deepslateMaxY,
+            value -> Config.deepslateMaxY = clamp(value, 0, 255),
             22,
             0,
             255);
@@ -73,6 +78,13 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             Config::foreignOreBlocksText,
             Config::applyForeignOreBlocksText,
             Config.defaultForeignOreBlocksText());
+        builder.bool(
+            general,
+            "config.fortuneores.debugLogging",
+            "config.fortuneores.debugLogging.tooltip",
+            () -> Config.debugLogging,
+            value -> Config.debugLogging = value,
+            false);
 
         MbConfigCategory ores = builder.category("ores", "config.fortuneores.category.ores", UiIcons.DIAMOND_ORE);
         for (Ore ore : FortuneOres.oreStorage) {
@@ -85,15 +97,15 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             integration,
             "config.fortuneores.techModIntegration",
             "config.fortuneores.techModIntegration.tooltip",
-            () -> FortuneOres.techModIntegration,
-            value -> FortuneOres.techModIntegration = value,
+            () -> Config.techModIntegration,
+            value -> Config.techModIntegration = value,
             true);
         builder.integer(
             integration,
             "config.fortuneores.machineOutputMultiplier",
             "config.fortuneores.machineOutputMultiplier.tooltip",
-            () -> FortuneOres.machineOutputMultiplier,
-            value -> FortuneOres.machineOutputMultiplier = clamp(value, 1, 64),
+            () -> Config.machineOutputMultiplier,
+            value -> Config.machineOutputMultiplier = clamp(value, 1, 64),
             2,
             1,
             64);
@@ -101,29 +113,22 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             integration,
             "config.fortuneores.tinkersIntegration",
             "config.fortuneores.tinkersIntegration.tooltip",
-            () -> FortuneOres.tinkersIntegration,
-            value -> FortuneOres.tinkersIntegration = value,
+            () -> Config.tinkersIntegration,
+            value -> Config.tinkersIntegration = value,
             true);
         builder.bool(
             integration,
             "config.fortuneores.thaumcraftIntegration",
             "config.fortuneores.thaumcraftIntegration.tooltip",
-            () -> FortuneOres.thaumcraftIntegration,
-            value -> FortuneOres.thaumcraftIntegration = value,
+            () -> Config.thaumcraftIntegration,
+            value -> Config.thaumcraftIntegration = value,
             true);
         builder.bool(
             integration,
             "config.fortuneores.oreDictTooltips",
             "config.fortuneores.oreDictTooltips.tooltip",
-            () -> FortuneOres.oreDictTooltips,
-            value -> FortuneOres.oreDictTooltips = value,
-            false);
-        builder.bool(
-            general,
-            "config.fortuneores.debugLogging",
-            "config.fortuneores.debugLogging.tooltip",
-            () -> Config.debugLogging,
-            value -> Config.debugLogging = value,
+            () -> Config.oreDictTooltips,
+            value -> Config.oreDictTooltips = value,
             false);
 
         builder.onSave(Config::save);
@@ -141,19 +146,64 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             () -> ore.enableRawOre,
             value -> {
                 ore.enableRawOre = value;
-                ore.enabled = ore.enableRawOre || ore.enableOreGen;
+                ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
             },
             defaults == null ? ore.enableRawOre : defaults.enableRawOre);
+        builder.enumCycle(
+            category,
+            "config.fortuneores.ore.genMode",
+            "config.fortuneores.ore.genMode.tooltip",
+            () -> ore.genMode,
+            value -> {
+                ore.genMode = value;
+                ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
+            },
+            defaults == null ? ore.genMode : defaults.genMode,
+            OreGenMode.values());
         builder.bool(
             category,
-            "config.fortuneores.ore.enableOreGen",
-            "config.fortuneores.ore.enableOreGen.tooltip",
-            () -> ore.enableOreGen,
+            "config.fortuneores.ore.enableFortune",
+            "config.fortuneores.ore.enableFortune.tooltip",
+            () -> ore.enableFortune,
+            value -> ore.enableFortune = value,
+            defaults == null ? ore.enableFortune : defaults.enableFortune);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.maxDropWithFortune",
+            "config.fortuneores.ore.maxDropWithFortune.tooltip",
+            () -> ore.maxDropWithFortune,
+            value -> ore.maxDropWithFortune = clamp(value, 0, 4096),
+            defaults == null ? ore.maxDropWithFortune : defaults.maxDropWithFortune,
+            0,
+            4096);
+        builder.bool(
+            category,
+            "config.fortuneores.ore.enableXpDrop",
+            "config.fortuneores.ore.enableXpDrop.tooltip",
+            () -> ore.enableXpDrop,
+            value -> ore.enableXpDrop = value,
+            defaults == null ? ore.enableXpDrop : defaults.enableXpDrop);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.xpDropMin",
+            "config.fortuneores.ore.xpDropMin.tooltip",
+            () -> ore.xpDropMin,
             value -> {
-                ore.enableOreGen = value;
-                ore.enabled = ore.enableRawOre || ore.enableOreGen;
+                ore.xpDropMin = clamp(value, 0, 255);
+                if (ore.xpDropMax < ore.xpDropMin) ore.xpDropMax = ore.xpDropMin;
             },
-            defaults == null ? ore.enableOreGen : defaults.enableOreGen);
+            defaults == null ? ore.xpDropMin : defaults.xpDropMin,
+            0,
+            255);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.xpDropMax",
+            "config.fortuneores.ore.xpDropMax.tooltip",
+            () -> ore.xpDropMax,
+            value -> ore.xpDropMax = Math.max(ore.xpDropMin, clamp(value, 0, 255)),
+            defaults == null ? ore.xpDropMax : defaults.xpDropMax,
+            0,
+            255);
         builder.integer(
             category,
             "config.fortuneores.ore.baseDrop",

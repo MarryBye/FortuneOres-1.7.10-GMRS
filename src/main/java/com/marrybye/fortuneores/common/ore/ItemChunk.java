@@ -1,13 +1,19 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.ore;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Locale;
 
 import net.minecraft.client.renderer.texture.IIconRegister;
 import net.minecraft.creativetab.CreativeTabs;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
+
+import com.marrybye.fortuneores.FortuneOres;
+
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
 
 /**
  * The ore chunks - the raw form every handled ore drops - as one item with a metadata value per ore. Only the enabled
@@ -16,8 +22,10 @@ import net.minecraft.util.IIcon;
  */
 public class ItemChunk extends Item {
 
+    @SideOnly(Side.CLIENT)
     private ArrayList<IIcon> iconStorage;
     private ArrayList<String> nameStorage;
+    @SideOnly(Side.CLIENT)
     private IIcon mysterious;
 
     public ItemChunk() {
@@ -30,6 +38,7 @@ public class ItemChunk extends Item {
         createNames();
     }
 
+    @SideOnly(Side.CLIENT)
     @Override
     public IIcon getIconFromDamage(int meta) {
         // Null until registerIcons has run, which never happens on a dedicated server.
@@ -45,11 +54,13 @@ public class ItemChunk extends Item {
         nameStorage = new ArrayList<String>();
         for (int i = 0; i < FortuneOres.nextMeta; i++) {
             Ore ore = FortuneOres.oreStorage.get(i);
-            nameStorage
-                .add(i, ore.isActive() ? "item.orechunks." + ore.name.toLowerCase() : "item.orechunks.mysterious");
+            nameStorage.add(
+                i,
+                ore.isActive() ? "item.orechunks." + ore.name.toLowerCase(Locale.ROOT) : "item.orechunks.mysterious");
         }
     }
 
+    @SideOnly(Side.CLIENT)
     @Override
     public void registerIcons(IIconRegister iconRegister) {
         mysterious = iconRegister.registerIcon(FortuneOres.MODID + ":fallback");
@@ -74,6 +85,7 @@ public class ItemChunk extends Item {
         return nameStorage.get(meta);
     }
 
+    @SideOnly(Side.CLIENT)
     @SuppressWarnings({ "unchecked", "rawtypes" })
     @Override
     public void getSubItems(Item item, CreativeTabs tabs, List list) {

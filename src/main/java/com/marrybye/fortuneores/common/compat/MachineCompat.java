@@ -1,4 +1,4 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.compat;
 
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -10,6 +10,12 @@ import java.util.List;
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
+
+import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.common.config.Config;
+import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
+import com.marrybye.fortuneores.common.ore.Ore;
+import com.marrybye.fortuneores.common.ore.OreHost;
 
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -48,7 +54,7 @@ public final class MachineCompat {
 
     /** Registers the ore-processing recipes for every enabled ore. Called from {@link FortuneOres#postInit}. */
     public static void register() {
-        if (!FortuneOres.techModIntegration) return;
+        if (!Config.techModIntegration) return;
 
         List<Machine> machines = new ArrayList<Machine>();
         addMachine(machines, EnrichmentChamber.create());
@@ -82,12 +88,12 @@ public final class MachineCompat {
             recipes,
             materials,
             found,
-            FortuneOres.machineOutputMultiplier);
+            Config.machineOutputMultiplier);
     }
 
     /** Registers one ore's chunk and ore blocks in every machine; returns how many recipes were accepted. */
     private static int registerOre(Ore ore, List<Machine> machines) {
-        int multiplier = FortuneOres.machineOutputMultiplier;
+        int multiplier = Config.machineOutputMultiplier;
         int smeltCount = Math.max(1, ore.smeltCount);
         int dropCount = Math.max(1, ore.dropCount);
 
@@ -101,9 +107,9 @@ public final class MachineCompat {
             return registerBlocks(ore, machines, sized(chunk, multiplier * dropCount));
         }
 
-        // With AllowProcessing off the chunk *is* the pack's dust entry, so grinding it into a dust would either be a
-        // no-op or, when another mod provides a real dust, a duplication loop.
-        if (FortuneOres.allowProcessing) {
+        // With AllowProcessing off the chunk carries a raw* tag instead of ore*, so other mods' machines leave it
+        // alone; also skip grinding it in our own machines, matching the original "furnace only" intent.
+        if (Config.allowProcessing) {
             recipes += addRecipe(machines, chunk, sized(output, multiplier * smeltCount));
         }
         recipes += registerBlocks(ore, machines, sized(output, multiplier * dropCount * smeltCount));
@@ -116,6 +122,7 @@ public final class MachineCompat {
         int recipes = 0;
 
         for (OreHost host : OreHost.values()) {
+            if (!ore.usesHost(host)) continue;
             Block block = host.blockFor(ore);
             if (block == null) continue;
 

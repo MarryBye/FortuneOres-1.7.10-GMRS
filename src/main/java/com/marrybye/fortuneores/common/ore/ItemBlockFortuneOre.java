@@ -1,4 +1,4 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.ore;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemBlock;

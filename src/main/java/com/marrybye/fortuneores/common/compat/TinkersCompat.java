@@ -1,9 +1,11 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.compat;
 
 import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.lang.reflect.Modifier;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 
@@ -13,6 +15,12 @@ import net.minecraft.item.ItemStack;
 import net.minecraftforge.fluids.Fluid;
 import net.minecraftforge.fluids.FluidRegistry;
 import net.minecraftforge.fluids.FluidStack;
+
+import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.common.config.Config;
+import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
+import com.marrybye.fortuneores.common.ore.Ore;
+import com.marrybye.fortuneores.common.ore.OreHost;
 
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -60,7 +68,7 @@ public final class TinkersCompat {
      * every mod has registered its fluids and Tinkers has built its own recipe list.
      */
     public static void register() {
-        if (!FortuneOres.tinkersIntegration) return;
+        if (!Config.tinkersIntegration) return;
         if (!Loader.isModLoaded(MODID)) return;
 
         Smeltery smeltery = Smeltery.create();
@@ -97,14 +105,14 @@ public final class TinkersCompat {
                 + "ingot); %d ores have no molten fluid in this pack.",
             recipes,
             materials,
-            FortuneOres.machineOutputMultiplier,
+            Config.machineOutputMultiplier,
             ingot,
             skipped);
     }
 
     /** Registers one ore's chunk and its four host blocks; returns how many recipes were accepted. */
     private static int registerOre(Ore ore, Fluid fluid, Smeltery smeltery, int ingot) {
-        int multiplier = Math.max(1, FortuneOres.machineOutputMultiplier);
+        int multiplier = Math.max(1, Config.machineOutputMultiplier);
         int smeltCount = Math.max(1, ore.smeltCount);
         int dropCount = Math.max(1, ore.dropCount);
         int temperature = smeltery.temperatureOf(fluid);
@@ -112,18 +120,20 @@ public final class TinkersCompat {
         int offset = ore.meta % BlockFortuneOre.GROUP_SIZE;
         // What the smeltery shows melting inside itself. The ore's own block when the pack generates one, so the
         // animation matches what was mined; Tinkers' own render block for the fluid otherwise.
-        Block renderBlock = OreHost.STONE.blockFor(ore);
+        Block renderBlock = ore.usesHost(OreHost.STONE) ? OreHost.STONE.blockFor(ore) : null;
         int renderMeta = renderBlock != null ? offset : smeltery.renderMetaOf(fluid);
         if (renderBlock == null) renderBlock = smeltery.renderBlockOf(fluid);
 
         int recipes = 0;
+        int chunkMultiplier = Config.allowProcessing ? multiplier : 1;
         ItemStack chunk = new ItemStack(FortuneOres.itemChunk, 1, ore.meta);
-        if (smeltery.add(chunk, renderBlock, renderMeta, temperature, fluid, ingot * multiplier * smeltCount)) {
+        if (smeltery.add(chunk, renderBlock, renderMeta, temperature, fluid, ingot * chunkMultiplier * smeltCount)) {
             recipes++;
         }
 
         int blockAmount = ingot * multiplier * dropCount * smeltCount;
         for (OreHost host : OreHost.values()) {
+            if (!ore.usesHost(host)) continue;
             Block block = host.blockFor(ore);
             if (block == null) continue;
 
@@ -154,7 +164,7 @@ public final class TinkersCompat {
     private static Iterable<String> materialNames(Ore ore) {
         if (!ore.smeltBases.isEmpty()) return ore.smeltBases;
 
-        java.util.List<String> names = new java.util.ArrayList<String>(1);
+        List<String> names = new ArrayList<String>(1);
         names.add(ore.name);
         return names;
     }

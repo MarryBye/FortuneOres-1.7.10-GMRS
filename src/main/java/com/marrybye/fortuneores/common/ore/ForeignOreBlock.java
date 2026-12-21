@@ -1,4 +1,4 @@
-package com.marrybye.fortuneores;
+package com.marrybye.fortuneores.common.ore;
 
 import net.minecraft.block.Block;
 import net.minecraftforge.oredict.OreDictionary;
@@ -27,13 +27,10 @@ public final class ForeignOreBlock {
     public final Block block;
     /** {@link OreDictionary#WILDCARD_VALUE} when the id carries no metadata, i.e. every metadata value matches. */
     public final int meta;
-    /** The id this was resolved from, kept for log messages. */
-    public final String id;
 
-    private ForeignOreBlock(Block block, int meta, String id) {
+    private ForeignOreBlock(Block block, int meta) {
         this.block = block;
         this.meta = meta;
-        this.id = id;
     }
 
     /**
@@ -72,11 +69,6 @@ public final class ForeignOreBlock {
                 .trim());
         if (block == null) return null;
 
-        return new ForeignOreBlock(block, meta, id);
-    }
-
-    @Override
-    public String toString() {
-        return id;
+        return new ForeignOreBlock(block, meta);
     }
 }
