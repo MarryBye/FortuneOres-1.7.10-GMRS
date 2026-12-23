@@ -4,7 +4,7 @@ Ore drops and ore generation for Minecraft 1.7.10. Mining an ore yields a raw or
 Chunks can be smelted or processed, and Fortune and Silk Touch apply. World generation is configurable per ore with
 three modes: leave foreign generation untouched, generate custom veins with height, biome and dimension filters, or
 disable generation while suppressing foreign ore generation. By default every ore is a raw-ore drop and world
-generation stays on `VANILLA`, so the pack's existing generation is left untouched; emerald stays a raw-only drop.
+generation stays on `VANILLA`, so the pack's existing generation is left untouched.
 
 ## Requirements
 
@@ -38,7 +38,10 @@ same ore type from Minecraft and other mods, `DISABLED` suppresses foreign gener
 Fortune can be disabled per ore or capped with `MaxDropWithFortune`; `0` means no cap. Mining experience is on by
 default for every ore and can be disabled or tuned with `EnableXpDrop`, `XpDropMin` and `XpDropMax`; the same range
 applies to this mod's ore blocks and matching vanilla or modded ore blocks. Options whose tooltip mentions a restart
-require a game restart after changing them.
+require a game restart after changing them. Until then, an ore switched to `CUSTOM` keeps the pack's own generation.
+
+Generated ore blocks are registered from the configuration, so a server and its clients need the same
+`config/fortuneores.cfg`. A client that lacks blocks registered on the server cannot join.
 
 ## Installation
 

@@ -42,8 +42,9 @@ import cpw.mods.fml.common.Loader;
  * it has to behave like the ore everywhere the ore is accepted.
  *
  * <p>
- * How much comes out follows the same rule the grinders use: a chunk is worth {@code MachineOutputMultiplier} ingots
- * (2 by default - the ore doubling every smeltery is built around), and a silk-touched ore block is worth that times
+ * How much comes out follows the same rule the grinders use: a chunk is worth {@code MachineOutputMultiplier} times
+ * what its smelted item melts into (2 by default - the ore doubling every smeltery is built around), and a silk-touched
+ * ore block is worth that times
  * the chunks it would have dropped, so melting the block is never better than mining it and melting the chunks. An
  * input Tinkers already has a recipe for is left alone, so its own materials keep their own balance and temperatures.
  */
@@ -87,7 +88,10 @@ public final class TinkersCompat {
         for (Ore ore : FortuneOres.oreStorage) {
             if (!ore.isActive()) continue;
 
-            Fluid fluid = resolveFluid(ore);
+            // What Tinkers makes of the smelted item settles both the fluid and the amount: an emerald is worth 640 mB,
+            // not one ingot. The fluid registry is only the fallback for a material Tinkers does not melt itself.
+            FluidStack unit = smeltery.resultOf(FortuneOres.resolveSmeltResult(ore));
+            Fluid fluid = unit != null ? unit.getFluid() : resolveFluid(ore);
             if (fluid == null) {
                 // Gems, quartz and every material whose mod ships no molten form: nothing to melt them into, which is
                 // not a fault - the chunk keeps its furnace recipe.
@@ -95,7 +99,7 @@ public final class TinkersCompat {
                 continue;
             }
 
-            int added = registerOre(ore, fluid, smeltery, ingot);
+            int added = registerOre(ore, fluid, smeltery, unit != null ? unit.amount : ingot);
             recipes += added;
             if (added > 0) materials++;
         }
@@ -111,7 +115,7 @@ public final class TinkersCompat {
     }
 
     /** Registers one ore's chunk and its four host blocks; returns how many recipes were accepted. */
-    private static int registerOre(Ore ore, Fluid fluid, Smeltery smeltery, int ingot) {
+    private static int registerOre(Ore ore, Fluid fluid, Smeltery smeltery, int unit) {
         int multiplier = Math.max(1, Config.machineOutputMultiplier);
         int smeltCount = Math.max(1, ore.smeltCount);
         int dropCount = Math.max(1, ore.dropCount);
@@ -127,11 +131,11 @@ public final class TinkersCompat {
         int recipes = 0;
         int chunkMultiplier = Config.allowProcessing ? multiplier : 1;
         ItemStack chunk = new ItemStack(FortuneOres.itemChunk, 1, ore.meta);
-        if (smeltery.add(chunk, renderBlock, renderMeta, temperature, fluid, ingot * chunkMultiplier * smeltCount)) {
+        if (smeltery.add(chunk, renderBlock, renderMeta, temperature, fluid, unit * chunkMultiplier * smeltCount)) {
             recipes++;
         }
 
-        int blockAmount = ingot * multiplier * dropCount * smeltCount;
+        int blockAmount = unit * multiplier * dropCount * smeltCount;
         for (OreHost host : OreHost.values()) {
             if (!ore.usesHost(host)) continue;
             Block block = host.blockFor(ore);
@@ -301,6 +305,17 @@ public final class TinkersCompat {
                 // No table, no temperatures - every recipe falls back to the default melting point below.
             }
             return map;
+        }
+
+        /** What Tinkers melts one of this item into, or null when it does not melt or cannot be asked. */
+        FluidStack resultOf(ItemStack stack) {
+            if (getResult == null || stack == null) return null;
+            try {
+                FluidStack result = (FluidStack) getResult.invoke(instance, stack);
+                return result != null && result.getFluid() != null && result.amount > 0 ? result : null;
+            } catch (Throwable ignored) {
+                return null;
+            }
         }
 
         int ingotLiquidValue() {

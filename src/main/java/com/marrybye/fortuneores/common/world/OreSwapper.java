@@ -321,11 +321,15 @@ public class OreSwapper {
         // covers the ores that drop a finished item (Thaumcraft amber, vanilla coal/diamond/redstone/lapis, ...).
         DropStorage blockEntry = lookupBlock(current.blockMap, block, metadata);
         if (blockEntry != null) {
-            int count = Drops.applyFortune(
-                Drops.randomInRange(blockEntry.countMin, blockEntry.countMax, rand),
-                fortune,
-                rand,
-                blockEntry.ore);
+            int count = preserveBonusDrops ? Drops.recallRoll(block, metadata) : -1;
+            if (count < 0) {
+                count = Drops.applyFortune(
+                    Drops.randomInRange(blockEntry.countMin, blockEntry.countMax, rand),
+                    fortune,
+                    rand,
+                    blockEntry.ore);
+            }
+            if (!preserveBonusDrops) Drops.rememberRoll(block, metadata, count);
 
             if (Config.debugLogging) {
                 FortuneOres.debug(
@@ -437,11 +441,38 @@ public class OreSwapper {
         if (event.isSilkTouching) return;
         if (event.drops.isEmpty()) return;
         // Our own blocks pay out their own drops and XP (BlockFortuneOre#getDrops / #getExpDrop).
-        if (event.block instanceof BlockFortuneOre) return;
+        if (event.block instanceof BlockFortuneOre) {
+            restoreOwnDrops(event);
+            return;
+        }
 
         // The mixin may already have converted the drops in Block#getDrops; swapping is idempotent and this path still
         // covers blocks that override getDrops wholesale.
         swapDrops(event.block, event.blockMetadata, event.drops, event.fortuneLevel, event.world.rand, true);
+    }
+
+    /**
+     * Puts this mod's chunks back when another mod already turned them into its own raw ore. Et Futurum Requiem does so
+     * for every drop tagged {@code oreIron}, {@code oreGold} or {@code oreCopper}, at the highest event priority.
+     */
+    private static void restoreOwnDrops(HarvestDropsEvent event) {
+        Ore ore = ((BlockFortuneOre) event.block).oreAt(event.blockMetadata);
+        if (ore == null || !ore.swapsDrops() || containsChunk(event.drops)) return;
+
+        DropStorage entry = storageFor(ore, false, new HashMap<Ore, MaterialInfo>());
+        Tables current = currentTables();
+        boolean replaced = false;
+        Iterator<ItemStack> iterator = event.drops.iterator();
+        while (iterator.hasNext()) {
+            if (!isOriginalOreDrop(current, event.block, entry, iterator.next())) continue;
+            iterator.remove();
+            replaced = true;
+        }
+        if (!replaced) return;
+
+        int count = Drops.recallRoll(event.block, event.blockMetadata);
+        if (count < 0) count = Drops.rollChunks(ore, event.fortuneLevel, event.world.rand);
+        Drops.addStackedDrops(event.drops, FortuneOres.itemChunk, ore.meta, count);
     }
 
     /**
@@ -513,7 +544,9 @@ public class OreSwapper {
 
             Set<Integer> ids = new HashSet<Integer>();
             for (String smeltName : ore.smeltNames) addOreId(ids, smeltName);
+            addOreId(ids, "raw" + ore.name);
             for (String base : ore.smeltBases) {
+                addOreId(ids, "raw" + base);
                 addOreId(ids, "gem" + base);
                 addOreId(ids, "dust" + base);
                 addOreId(ids, "crystal" + base);

@@ -624,10 +624,10 @@ config.fortuneores.thaumcraftIntegration.tooltip=Включить интегра
 config.fortuneores.oreDictTooltips=Подсказки Ore Dictionary
 config.fortuneores.oreDictTooltips.tooltip=Показывать имена Ore Dictionary в подсказках предметов.
 config.fortuneores.category.ores=Руды
-config.fortuneores.foreignOreBlocks=Чужие руды
-config.fortuneores.foreignOreBlocks.tooltip=Блоки руд других модов, обрабатываемые как руды этого мода: OreName=modid:block[:meta]. Разделяйте записи точкой с запятой. Изменения вступят в силу после перезапуска.
+config.fortuneores.ore.foreignOreBlocks=Чужие руды
+config.fortuneores.ore.foreignOreBlocks.tooltip=Блоки других модов, обрабатываемые как эта руда: modid:block[:meta]. Разделяйте записи точкой с запятой.
 config.fortuneores.ore.enableRawOre=Добывать кусочки
-config.fortuneores.ore.enableRawOre.tooltip=Добыча подходящей руды даёт кусочек этого мода. Отключите вместе с генерацией, чтобы убрать руду полностью.
+config.fortuneores.ore.enableRawOre.tooltip=Добыча подходящей руды даёт кусочек этого мода. Отключите вместе с генерацией, чтобы убрать руду полностью. Для руды, выключенной при запуске, требуется перезапуск.
 config.fortuneores.ore.genMode=Режим генерации
 config.fortuneores.ore.genMode.tooltip=VANILLA оставляет чужую генерацию без изменений; CUSTOM генерирует руду этого мода и подавляет чужую; DISABLED подавляет чужую генерацию без собственных блоков. Смена на CUSTOM или с CUSTOM требует перезапуска.
 config.fortuneores.ore.enableFortune=Влияние Удачи

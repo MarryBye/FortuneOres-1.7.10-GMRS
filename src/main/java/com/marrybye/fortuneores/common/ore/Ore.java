@@ -1,6 +1,7 @@
 package com.marrybye.fortuneores.common.ore;
 
 import java.util.ArrayList;
+import java.util.EnumSet;
 import java.util.Locale;
 
 import net.minecraft.block.Block;
@@ -41,6 +42,11 @@ public class Ore {
     public boolean enableFortune = true;
     /** Maximum chunks with Fortune, or 0 for no cap. */
     public int maxDropWithFortune = 0;
+
+    /** True when the ore was in {@link OreGenMode#CUSTOM} during pre-init, the only moment blocks can be registered. */
+    private boolean customRegistered;
+    /** The hosts whose blocks were registered for this ore in pre-init; anything else needs a restart. */
+    private final EnumSet<OreHost> registeredHosts = EnumSet.noneOf(OreHost.class);
 
     // ---- World generation (every ore generates its own block when genMode == CUSTOM) -----------------------------
     public int minY = 4;
@@ -116,19 +122,43 @@ public class Ore {
         return enabled && materialFound;
     }
 
-    /** Whether this ore generates its own block. */
+    /** Records that this ore takes part in block registration; called once per CUSTOM ore in pre-init. */
+    public void markCustomRegistered() {
+        customRegistered = true;
+    }
+
+    /** Records that this ore's block was registered for the given host. */
+    public void markHostRegistered(OreHost host) {
+        registeredHosts.add(host);
+    }
+
+    /** Whether this ore's block exists for the given host, whatever the current settings say. */
+    public boolean carriesHost(OreHost host) {
+        return materialFound && registeredHosts.contains(host);
+    }
+
+    /**
+     * Whether this ore generates its own block. An ore switched to CUSTOM at runtime has no registered blocks yet, so
+     * it keeps behaving like VANILLA until the next start.
+     */
     public boolean generates() {
-        return genMode == OreGenMode.CUSTOM && materialFound;
+        return genMode == OreGenMode.CUSTOM && customRegistered && materialFound;
     }
 
-    /** Whether this ore suppresses the same ore type from Minecraft and every other mod. */
+    /**
+     * Whether this ore suppresses the same ore type from Minecraft and every other mod. CUSTOM only does so when the
+     * ore really generates its own replacement; otherwise the material would vanish from the world.
+     */
     public boolean suppressesForeignGen() {
-        return genMode == OreGenMode.CUSTOM || genMode == OreGenMode.DISABLED;
+        return genMode == OreGenMode.DISABLED || generates();
     }
 
-    /** Whether mining a matching foreign ore block should pay out this ore's chunks. */
+    /**
+     * Whether mining a matching foreign ore block should pay out this ore's chunks. An ore that was off at startup has
+     * no ore-dictionary entry and no recipes, so its chunk would be useless until the next start.
+     */
     public boolean swapsDrops() {
-        return enableRawOre && materialFound;
+        return enableRawOre && materialFound && oreDicted;
     }
 
     /** True when one mined block can drop more than one chunk, so its chunk needs a neutral ore-dictionary tag. */
@@ -162,8 +192,11 @@ public class Ore {
      * height rather than by dimension.
      */
     public boolean usesHost(OreHost host) {
-        if (!generates()) return false;
+        return generates() && registeredHosts.contains(host) && wantsHost(host);
+    }
 
+    /** Whether the dimension settings ask for the given host, regardless of what has been registered. */
+    public boolean wantsHost(OreHost host) {
         boolean customDimensions = usesCustomDimensions();
         switch (host) {
             case NETHERRACK:
@@ -209,6 +242,7 @@ public class Ore {
     /** Upper bound of experience dropped when a player mines this ore block. */
     public int xpDropMax;
 
+    /** Set once the chunk has its ore-dictionary names, which only happens for ores enabled at startup. */
     public boolean oreDicted;
 
     /**

@@ -1,6 +1,7 @@
 package com.marrybye.fortuneores.client;
 
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
@@ -71,13 +72,6 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             22,
             0,
             255);
-        builder.string(
-            general,
-            "config.fortuneores.foreignOreBlocks",
-            "config.fortuneores.foreignOreBlocks.tooltip",
-            Config::foreignOreBlocksText,
-            Config::applyForeignOreBlocksText,
-            Config.defaultForeignOreBlocksText());
         builder.bool(
             general,
             "config.fortuneores.debugLogging",
@@ -381,6 +375,14 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
                 ore.biomes = BiomeFilter.parse(ore.name, ore.biomeRules);
             },
             defaults == null ? joinRules(ore.biomeRules) : joinRules(defaults.biomeRules));
+        // Edited per ore: the whole ForeignOreBlocks list is longer than a text field can hold.
+        builder.string(
+            category,
+            "config.fortuneores.ore.foreignOreBlocks",
+            "config.fortuneores.ore.foreignOreBlocks.tooltip",
+            () -> joinRules(ore.foreignBlockIds.toArray(new String[0])),
+            value -> ore.foreignBlockIds = new ArrayList<String>(Arrays.asList(splitRules(value))),
+            defaults == null ? "" : joinRules(defaults.foreignBlockIds));
     }
 
     private static int clamp(int value, int min, int max) {

@@ -28,7 +28,7 @@ import cpw.mods.fml.common.Loader;
  * iterates its {@code Resource} enum, Immersive Engineering its {@code addOreProcessingRecipe} list, Thermal Expansion
  * its metals - and only then looks the ore dictionary up for those few names. That is why registering the ore blocks as
  * {@code oreIron} is enough for iron (Mekanism's Enrichment Chamber picks the block up at its own post-init, since this
- * mod ore-dicts in pre-init), while the hundred materials outside those lists - Rutile, Titanium, the Metallurgy
+ * mod ore-dicts in init), while the hundred materials outside those lists - Rutile, Titanium, the Metallurgy
  * metals,
  * the gems - have no recipe in any machine at all. This class fills exactly that gap: for every enabled ore it
  * registers the doubling recipe into every supported machine that is installed.
@@ -148,7 +148,11 @@ public final class MachineCompat {
         ItemStack gem = firstWithPrefix("gem", ore);
         if (gem != null) return gem;
 
-        return firstWithPrefix("crystal", ore);
+        ItemStack crystal = firstWithPrefix("crystal", ore);
+        if (crystal != null) return crystal;
+
+        // Vanilla materials with no dust or gem name of their own (coal) still have the item their chunk smelts into.
+        return ore.isVanilla ? FortuneOres.resolveSmeltResult(ore) : null;
     }
 
     /** The first item registered under {@code prefix + } one of the ore's names or aliases, or null. */

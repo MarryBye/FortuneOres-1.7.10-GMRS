@@ -624,10 +624,10 @@ config.fortuneores.thaumcraftIntegration.tooltip=Enable Thaumcraft integration. 
 config.fortuneores.oreDictTooltips=Ore Dictionary Tooltips
 config.fortuneores.oreDictTooltips.tooltip=Show ore dictionary names in item tooltips.
 config.fortuneores.category.ores=Ores
-config.fortuneores.foreignOreBlocks=Foreign Ore Blocks
-config.fortuneores.foreignOreBlocks.tooltip=Ore blocks from other mods treated as one of this mod's ores, as OreName=modid:block[:meta]. Separate entries with semicolons. Changes take effect after a restart.
+config.fortuneores.ore.foreignOreBlocks=Foreign Ore Blocks
+config.fortuneores.ore.foreignOreBlocks.tooltip=Blocks from other mods treated as this ore, as modid:block[:meta]. Separate entries with semicolons.
 config.fortuneores.ore.enableRawOre=Enable Raw Ore
-config.fortuneores.ore.enableRawOre.tooltip=Mining a matching ore block drops this mod's chunk. Turn off together with GenMode VANILLA or DISABLED to remove the ore entirely.
+config.fortuneores.ore.enableRawOre.tooltip=Mining a matching ore block drops this mod's chunk. Turn off together with GenMode VANILLA or DISABLED to remove the ore entirely. An ore that was off at startup needs a restart.
 config.fortuneores.ore.genMode=Generation Mode
 config.fortuneores.ore.genMode.tooltip=VANILLA leaves foreign generation untouched; CUSTOM generates this mod's ore and suppresses foreign generation; DISABLED suppresses foreign generation without own blocks. Changing to or from CUSTOM requires a restart.
 config.fortuneores.ore.enableFortune=Enable Fortune

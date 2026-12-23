@@ -12,6 +12,7 @@ import java.util.Map;
 import java.util.Set;
 
 import net.minecraft.block.Block;
+import net.minecraft.block.BlockFalling;
 import net.minecraft.init.Blocks;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
@@ -253,7 +254,8 @@ public class OreGenSuppressor {
     /**
      * True when this block placement is a foreign ore we suppress and must therefore be dropped on the floor. Called
      * from the {@code World.setBlock} mixin, so the cheap checks come first. It only fires during chunk population and
-     * only replaces a natural host block, leaving player placement and structures alone.
+     * only replaces a natural host block, leaving player placement and structures alone; surface gravel ores are
+     * the one exception, since they have no host rock.
      */
     public static boolean shouldSuppress(World world, int x, int y, int z, Block block, int meta) {
         if (!Config.strictOreGenSuppression) return false;
@@ -269,6 +271,8 @@ public class OreGenSuppressor {
         boolean naturalHost = existing == Blocks.stone || existing == Blocks.netherrack
             || existing == Blocks.end_stone
             || (deepslate != null && existing == deepslate)
+            // Gravel ores (Tinkers' Construct) lie on the surface and replace dirt, plants and air alike.
+            || block instanceof BlockFalling
             // Modded host rocks (Underground Biomes, BoP, Chisel, ...) answer isReplaceableOreGen for the
             // reference host block they replace; the target argument is the rock being replaced, not the ore.
             || existing.isReplaceableOreGen(world, x, y, z, Blocks.stone)

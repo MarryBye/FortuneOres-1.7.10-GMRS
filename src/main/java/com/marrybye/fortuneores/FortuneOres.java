@@ -1,6 +1,7 @@
 package com.marrybye.fortuneores;
 
 import java.util.ArrayList;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.creativetab.CreativeTabs;
@@ -10,10 +11,12 @@ import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.oredict.OreDictionary;
 
 import com.marrybye.fortuneores.common.CommonProxy;
+import com.marrybye.fortuneores.common.compat.EtFuturumCompat;
 import com.marrybye.fortuneores.common.compat.MachineCompat;
 import com.marrybye.fortuneores.common.compat.ThaumcraftCompat;
 import com.marrybye.fortuneores.common.compat.TinkersCompat;
 import com.marrybye.fortuneores.common.config.Config;
+import com.marrybye.fortuneores.common.config.OreGenMode;
 import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
 import com.marrybye.fortuneores.common.ore.CTabChunks;
 import com.marrybye.fortuneores.common.ore.ForeignOreBlock;
@@ -34,6 +37,7 @@ import cpw.mods.fml.common.Mod.EventHandler;
 import cpw.mods.fml.common.ModContainer;
 import cpw.mods.fml.common.SidedProxy;
 import cpw.mods.fml.common.event.FMLInitializationEvent;
+import cpw.mods.fml.common.event.FMLLoadCompleteEvent;
 import cpw.mods.fml.common.event.FMLPostInitializationEvent;
 import cpw.mods.fml.common.event.FMLPreInitializationEvent;
 import cpw.mods.fml.common.registry.GameRegistry;
@@ -126,14 +130,6 @@ public class FortuneOres {
         return false;
     }
 
-    /** True when at least one ore needs foreign generation suppressed, even if no item or block is registered. */
-    public static boolean anyOreSuppressesForeignGen() {
-        for (Ore ore : oreStorage) {
-            if (ore.suppressesForeignGen()) return true;
-        }
-        return false;
-    }
-
     /**
      * Registers the generated ore blocks, leaving out everything nothing can ever place. A host whose dimension no
      * enabled ore generates in is skipped whole - an Overworld-only pack therefore never pays for the netherrack and
@@ -146,6 +142,10 @@ public class FortuneOres {
      */
     private void registerOreBlocks() {
         oreGroupCount = (oreStorage.size() + BlockFortuneOre.GROUP_SIZE - 1) / BlockFortuneOre.GROUP_SIZE;
+
+        for (Ore ore : oreStorage) {
+            if (ore.genMode == OreGenMode.CUSTOM) ore.markCustomRegistered();
+        }
 
         boolean deepslateAvailable = deepslateHostAvailable();
         int registered = 0;
@@ -160,6 +160,7 @@ public class FortuneOres {
 
                 Block block = new BlockFortuneOre(host, g);
                 host.groupBlocks[g] = block;
+                markGroupRegistered(g, host);
                 GameRegistry.registerBlock(block, ItemBlockFortuneOre.class, host.registryName + "_g" + g);
                 registered++;
                 debug(
@@ -192,13 +193,23 @@ public class FortuneOres {
 
     /** Whether any ore in this group of 16 generates in a dimension the given host covers. */
     private static boolean groupUsesHost(int group, OreHost host) {
-        int first = group * BlockFortuneOre.GROUP_SIZE;
-        int last = Math.min(first + BlockFortuneOre.GROUP_SIZE, oreStorage.size());
-        for (int i = first; i < last; i++) {
-            if (oreStorage.get(i)
-                .usesHost(host)) return true;
+        for (Ore ore : oresInGroup(group)) {
+            if (ore.generates() && ore.wantsHost(host)) return true;
         }
         return false;
+    }
+
+    /** Tells every ore generating in the given host that its block exists now. */
+    private static void markGroupRegistered(int group, OreHost host) {
+        for (Ore ore : oresInGroup(group)) {
+            if (ore.generates() && ore.wantsHost(host)) ore.markHostRegistered(host);
+        }
+    }
+
+    private static List<Ore> oresInGroup(int group) {
+        int first = group * BlockFortuneOre.GROUP_SIZE;
+        int last = Math.min(first + BlockFortuneOre.GROUP_SIZE, oreStorage.size());
+        return oreStorage.subList(first, last);
     }
 
     /**
@@ -247,7 +258,8 @@ public class FortuneOres {
         // Nothing was registered in pre-init, so there is nothing to resolve or generate, but DISABLED/CUSTOM ores
         // may still need to suppress foreign generation.
         if (itemChunk == null) {
-            if (anyOreSuppressesForeignGen()) resolveForeignBlocks();
+            resolveForeignBlocks();
+            refreshDeepslateBlock();
             return;
         }
 
@@ -280,34 +292,41 @@ public class FortuneOres {
 
     /**
      * Turns every ore's declared {@code "modid:name[:meta]"} ore blocks into block references. Ids belonging to a mod
-     * that is not installed are simply dropped, which is what makes these declarations soft dependencies.
+     * that is not installed are simply dropped, which is what makes these declarations soft dependencies. Rebuilds the
+     * lists from scratch, so it also applies a runtime change of the configured ids.
      */
-    private void resolveForeignBlocks() {
+    public static void resolveForeignBlocks() {
         for (Ore ore : oreStorage) {
-            if (!ore.isActive() && !ore.suppressesForeignGen()) continue;
+            ArrayList<ForeignOreBlock> blocks = new ArrayList<ForeignOreBlock>();
+            if (ore.isActive() || ore.suppressesForeignGen()) collectForeignBlocks(ore, blocks);
+            ore.foreignBlocks = blocks;
+        }
+    }
 
-            for (String blockId : ore.foreignBlockIds) {
-                ForeignOreBlock resolved = ForeignOreBlock.resolve(blockId);
-                if (resolved == null) {
-                    debug("Foreign ore block '%s' for %s is not installed; ignored.", blockId, ore.name);
-                    continue;
-                }
-                boolean alreadyResolved = false;
-                for (ForeignOreBlock existing : ore.foreignBlocks) {
-                    if (existing.block == resolved.block && existing.meta == resolved.meta) {
-                        alreadyResolved = true;
-                        break;
-                    }
-                }
-                if (alreadyResolved) continue;
+    private static void collectForeignBlocks(Ore ore, List<ForeignOreBlock> blocks) {
+        for (String blockId : ore.foreignBlockIds) {
+            ForeignOreBlock resolved = ForeignOreBlock.resolve(blockId);
+            if (resolved == null) {
+                debug("Foreign ore block '%s' for %s is not installed; ignored.", blockId, ore.name);
+                continue;
+            }
+            if (containsBlock(blocks, resolved)) continue;
 
-                ore.foreignBlocks.add(resolved);
+            blocks.add(resolved);
+            if (!containsBlock(ore.foreignBlocks, resolved)) {
                 FMLLog.info(
                     "[FortuneOres] Foreign ore block '%s' found; it is now handled as %s ore.",
                     blockId,
                     ore.name);
             }
         }
+    }
+
+    private static boolean containsBlock(List<ForeignOreBlock> blocks, ForeignOreBlock wanted) {
+        for (ForeignOreBlock existing : blocks) {
+            if (existing.block == wanted.block && existing.meta == wanted.meta) return true;
+        }
+        return false;
     }
 
     /**
@@ -366,6 +385,12 @@ public class FortuneOres {
             countOres(true),
             oreGroupCount,
             Config.deepslateMaxY);
+    }
+
+    /** Late enough that Et Futurum Requiem has filled its deepslate table from the ore dictionary. */
+    @EventHandler
+    public void loadComplete(FMLLoadCompleteEvent event) {
+        if (itemChunk != null) EtFuturumCompat.register();
     }
 
     /**

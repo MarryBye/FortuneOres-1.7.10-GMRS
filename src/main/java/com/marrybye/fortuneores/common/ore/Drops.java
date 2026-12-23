@@ -3,6 +3,7 @@ package com.marrybye.fortuneores.common.ore;
 import java.util.List;
 import java.util.Random;
 
+import net.minecraft.block.Block;
 import net.minecraft.item.Item;
 import net.minecraft.item.ItemStack;
 
@@ -14,7 +15,40 @@ import com.marrybye.fortuneores.common.world.OreSwapper;
  */
 public final class Drops {
 
+    /** The block, metadata and chunk count of the last roll made inside {@code getDrops} on this thread. */
+    private static final class Roll {
+
+        Block block;
+        int meta;
+        int count;
+    }
+
+    private static final ThreadLocal<Roll> LAST_ROLL = new ThreadLocal<Roll>() {
+
+        @Override
+        protected Roll initialValue() {
+            return new Roll();
+        }
+    };
+
     private Drops() {}
+
+    /**
+     * Remembers what {@code getDrops} rolled for a block. The harvest event follows on the same thread, and a handler
+     * running before ours may have replaced the chunks by then; rolling again would pay out a different amount.
+     */
+    public static void rememberRoll(Block block, int meta, int count) {
+        Roll roll = LAST_ROLL.get();
+        roll.block = block;
+        roll.meta = meta;
+        roll.count = count;
+    }
+
+    /** The remembered roll for this block, or -1 when its {@code getDrops} never went through this mod. */
+    public static int recallRoll(Block block, int meta) {
+        Roll roll = LAST_ROLL.get();
+        return roll.block == block && roll.meta == meta ? roll.count : -1;
+    }
 
     /** Rolls a uniform amount in [min, max]; returns min when the range is empty or inverted. */
     public static int randomInRange(int min, int max, Random rand) {

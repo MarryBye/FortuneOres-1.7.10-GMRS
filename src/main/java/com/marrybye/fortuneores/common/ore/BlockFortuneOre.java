@@ -74,6 +74,11 @@ public class BlockFortuneOre extends Block {
         return FortuneOres.oreStorage.get(index);
     }
 
+    /** The ore held at the given block metadata, or {@code null} if that slot is unused. */
+    public Ore oreAt(int meta) {
+        return oreForOffset(clampMeta(meta));
+    }
+
     private static int clampMeta(int meta) {
         if (meta < 0) return 0;
         if (meta >= GROUP_SIZE) return GROUP_SIZE - 1;
@@ -112,6 +117,7 @@ public class BlockFortuneOre extends Block {
         }
 
         int count = Drops.rollChunks(ore, fortune, rand);
+        Drops.rememberRoll(this, m, count);
         Drops.addStackedDrops(drops, FortuneOres.itemChunk, ore.meta, count);
         return drops;
     }
@@ -136,7 +142,7 @@ public class BlockFortuneOre extends Block {
             Ore ore = oreForOffset(i);
             // Only the ores this host actually generates: four host variants of a hundred-odd ores is more than the
             // block atlas should carry for materials the world generator will never place.
-            if (ore != null && ore.usesHost(host)) {
+            if (ore != null && ore.carriesHost(host)) {
                 icons[i] = reg.registerIcon(FortuneOres.MODID + ":" + host.infix + "_" + ore.texture);
             }
         }

@@ -158,7 +158,7 @@ public class WorldGenOres implements IWorldGenerator {
                         if (!world.blockExists(bx, by, bz)) continue;
 
                         Block existing = world.getBlock(bx, by, bz);
-                        OreHost host = hostFor(existing, by, dim);
+                        OreHost host = hostFor(existing, by, dim, ore);
                         if (host == null || !ore.usesHost(host)) continue;
 
                         Block oreBlock = host.blockFor(ore);
@@ -176,14 +176,16 @@ public class WorldGenOres implements IWorldGenerator {
     /**
      * Returns the ore host matching the existing terrain block, or {@code null} when the block is not a host.
      * Netherrack and end stone choose their host in any dimension; ordinary stone only turns into deepslate ore in the
-     * Overworld when the configured deepslate host exists, never in modded stone dimensions.
+     * Overworld when the configured deepslate host exists and the ore has a deepslate block, never in modded stone
+     * dimensions.
      */
-    private OreHost hostFor(Block existing, int y, int dim) {
+    private OreHost hostFor(Block existing, int y, int dim, Ore ore) {
         if (existing == Blocks.netherrack) return OreHost.NETHERRACK;
         if (existing == Blocks.end_stone) return OreHost.ENDSTONE;
         if (FortuneOres.deepslateBlock != null && existing == FortuneOres.deepslateBlock) return OreHost.DEEPSLATE;
         if (existing == Blocks.stone) {
-            if (dim == 0 && FortuneOres.deepslateBlock != null && y <= Config.deepslateMaxY) return OreHost.DEEPSLATE;
+            boolean deepslate = dim == 0 && FortuneOres.deepslateBlock != null && y <= Config.deepslateMaxY;
+            if (deepslate && ore.usesHost(OreHost.DEEPSLATE)) return OreHost.DEEPSLATE;
             return OreHost.STONE;
         }
         return null;

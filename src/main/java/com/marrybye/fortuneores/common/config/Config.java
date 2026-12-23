@@ -18,6 +18,8 @@ import com.marrybye.fortuneores.common.world.OreGenSuppressor;
 import com.marrybye.fortuneores.common.world.OreSwapper;
 import com.marrybye.fortuneores.common.world.WorldGenOres;
 
+import cpw.mods.fml.common.FMLLog;
+
 /**
  * Reads the config file into the ore catalogue.
  *
@@ -173,7 +175,8 @@ public class Config {
                 + "chunk outside iron/gold/copper/tin/... is not a smeltery input at all. The fluid is whatever the "
                 + "pack registered for the material (iron.molten, molten.iron, ...), the melting point is the one "
                 + "Tinkers itself uses for it, and an input Tinkers already melts is left untouched. A chunk is worth "
-                + "MachineOutputMultiplier ingots of fluid, an ore block that times its BaseDrop. Materials with no "
+                + "MachineOutputMultiplier times what its smelted item melts into, an ore block that times its "
+                + "BaseDrop. Materials with no "
                 + "molten form in the pack (most gems) are simply skipped. Has no effect without Tinkers' Construct.")
             .getBoolean(true);
         Config.thaumcraftIntegration = config.get(
@@ -531,7 +534,7 @@ public class Config {
                 // Fall through to the safe default and report it.
             }
         }
-        FortuneOres.debug("Invalid GenMode '%s' for %s; using VANILLA.", raw, ore.name);
+        FMLLog.warning("[FortuneOres] Invalid GenMode '%s' for %s; using VANILLA.", raw, ore.name);
         return OreGenMode.VANILLA;
     }
 
@@ -583,8 +586,8 @@ public class Config {
         applyForeignOreBlocks(configured);
     }
 
-    /** Replaces the effective foreign ore block list; unresolved ids are looked up again on the next start. */
-    public static void applyForeignOreBlocks(String[] entries) {
+    /** Replaces the configured foreign ore block ids; {@link FortuneOres#resolveForeignBlocks} looks them up. */
+    private static void applyForeignOreBlocks(String[] entries) {
         for (Ore ore : FortuneOres.oreStorage) ore.foreignBlockIds.clear();
 
         if (entries == null) return;
@@ -593,63 +596,19 @@ public class Config {
             if (entry == null) continue;
 
             int sep = entry.indexOf('=');
-            if (sep <= 0) continue;
-
-            Ore ore = FortuneOres.getOre(
-                entry.substring(0, sep)
-                    .trim());
-            if (ore == null) continue;
+            Ore ore = sep <= 0 ? null
+                : FortuneOres.getOre(
+                    entry.substring(0, sep)
+                        .trim());
+            if (ore == null) {
+                FMLLog.warning("[FortuneOres] Ignoring invalid ForeignOreBlocks entry '%s'.", entry);
+                continue;
+            }
 
             ore.addForeignBlockId(
                 entry.substring(sep + 1)
                     .trim());
         }
-    }
-
-    /** The effective foreign ore block list as one semicolon-separated string for the in-game screen. */
-    public static String foreignOreBlocksText() {
-        StringBuilder text = new StringBuilder();
-        for (Ore ore : FortuneOres.oreStorage) {
-            for (String id : ore.foreignBlockIds) {
-                if (text.length() > 0) text.append("; ");
-                text.append(ore.name)
-                    .append('=')
-                    .append(id);
-            }
-        }
-        return text.toString();
-    }
-
-    /** The shipped foreign ore block list, used as the screen's Reset value. */
-    public static String defaultForeignOreBlocksText() {
-        StringBuilder text = new StringBuilder();
-        for (Ore ore : FortuneOres.oreStorage) {
-            if (ore.defaults == null) continue;
-            for (String id : ore.defaults.foreignBlockIds) {
-                if (text.length() > 0) text.append("; ");
-                text.append(ore.name)
-                    .append('=')
-                    .append(id);
-            }
-        }
-        return text.toString();
-    }
-
-    /** Applies the semicolon-separated form edited in the screen. */
-    public static void applyForeignOreBlocksText(String text) {
-        if (text == null || text.trim()
-            .isEmpty()) {
-            applyForeignOreBlocks(new String[0]);
-            return;
-        }
-
-        String[] parts = text.split(";");
-        List<String> entries = new ArrayList<String>();
-        for (String part : parts) {
-            String entry = part.trim();
-            if (!entry.isEmpty()) entries.add(entry);
-        }
-        applyForeignOreBlocks(entries.toArray(new String[0]));
     }
 
     public static void save() {
@@ -716,6 +675,7 @@ public class Config {
             ore.biomes = BiomeFilter.parse(ore.name, ore.biomeRules);
         }
         FortuneOres.refreshDeepslateBlock();
+        FortuneOres.resolveForeignBlocks();
         for (OreHost host : OreHost.values()) {
             if (host.groupBlocks == null) continue;
             for (net.minecraft.block.Block block : host.groupBlocks) {
