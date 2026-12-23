@@ -5,14 +5,16 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
 
+import net.minecraft.block.Block;
 import net.minecraftforge.common.config.ConfigCategory;
 import net.minecraftforge.common.config.Configuration;
 import net.minecraftforge.common.config.Property;
 
 import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
+import com.marrybye.fortuneores.common.ore.HostRock;
 import com.marrybye.fortuneores.common.ore.Ore;
-import com.marrybye.fortuneores.common.ore.OreHost;
+import com.marrybye.fortuneores.common.ore.OreLooks;
 import com.marrybye.fortuneores.common.world.BiomeFilter;
 import com.marrybye.fortuneores.common.world.OreGenSuppressor;
 import com.marrybye.fortuneores.common.world.OreSwapper;
@@ -24,11 +26,11 @@ import cpw.mods.fml.common.FMLLog;
  * Reads the config file into the ore catalogue.
  *
  * <p>
- * Out of the box every ore is on as a <em>raw ore</em> ({@code EnableRawOre}) and no ore generates its own block
- * ({@code GenMode = VANILLA}): mining any mod's copper ore hands out this mod's copper chunk, while the world keeps
- * exactly the ore generation the pack already had. World generation is what a player opts into per ore. That default is
- * only as broad as it looks because it is paired with {@code RequireRegisteredMaterial}: an ore whose material nothing
- * in the pack provides is dropped entirely, so "every ore on" really means "every ore the pack can do something with".
+ * Out of the box foreign ores generate as this mod's blocks ({@code GenMode = REPLACE}). Metals and most minerals drop
+ * raw ore ({@code EnableRawOre}); gems, coal, redstone, quartz and the like drop their finished item, as in vanilla.
+ * That default is only as broad as it looks because it is paired with {@code RequireRegisteredMaterial}: an ore whose
+ * material nothing in the pack provides is dropped entirely, so "every ore on" really means "every ore the pack can do
+ * something with".
  */
 public class Config {
 
@@ -36,8 +38,11 @@ public class Config {
     public static final String KEY_ALLOW_PROCESSING = "AllowProcessing";
     public static final String KEY_REQUIRE_REGISTERED_MATERIAL = "RequireRegisteredMaterial";
     public static final String KEY_STRICT_ORE_GEN_SUPPRESSION = "StrictOreGenSuppression";
-    public static final String KEY_DEEPSLATE_BLOCK_ID = "DeepslateBlockId";
-    public static final String KEY_DEEPSLATE_MAX_Y = "DeepslateMaxY";
+    public static final String KEY_RAW_ORE_FOR_ALL = "RawOreForAll";
+    public static final String KEY_VEIN_TYPE = "VeinType";
+    public static final String KEY_GREG_VEIN_SPACING = "GregVeinSpacing";
+    public static final String KEY_GREG_VEIN_CHANCE = "GregVeinChance";
+    public static final String KEY_HOST_ROCKS = "HostRocks";
     public static final String KEY_TECH_MOD_INTEGRATION = "TechModIntegration";
     public static final String KEY_MACHINE_OUTPUT_MULTIPLIER = "MachineOutputMultiplier";
     public static final String KEY_TINKERS_INTEGRATION = "TinkersSmelteryIntegration";
@@ -47,6 +52,7 @@ public class Config {
     public static final String KEY_FOREIGN_ORE_BLOCKS = "ForeignOreBlocks";
 
     public static final String KEY_ENABLE_RAW_ORE = "EnableRawOre";
+    public static final String KEY_DROP_FINISHED_ITEM = "DropFinishedItem";
     public static final String KEY_GEN_MODE = "GenMode";
     public static final String LEGACY_KEY_ENABLE_ORE_GEN = "EnableOreGen";
     public static final String KEY_ENABLE_FORTUNE = "EnableFortune";
@@ -72,6 +78,24 @@ public class Config {
     public static final String KEY_END_MIN_Y = "EndMinY";
     public static final String KEY_END_MAX_Y = "EndMaxY";
     public static final String KEY_BIOMES = "Biomes";
+    public static final String KEY_ORE_VEIN_TYPE = "OreVeinType";
+    public static final String KEY_GREG_VEIN_WEIGHT = "GregVeinWeight";
+    public static final String KEY_GREG_VEIN_SIZE = "GregVeinSize";
+    public static final String KEY_GREG_VEIN_DENSITY = "GregVeinDensity";
+    public static final String KEY_GREG_MIN_Y = "GregMinY";
+    public static final String KEY_GREG_MAX_Y = "GregMaxY";
+    public static final String KEY_TEXTURE_PATTERN = "TexturePattern";
+    public static final String KEY_RAW_TEXTURE_PATTERN = "RawTexturePattern";
+    public static final String KEY_TEXTURE_COLOR = "TextureColor";
+    public static final String KEY_TEXTURE_ANIMATION = "TextureAnimation";
+
+    /** Placeholder for an unused rock number: a list in a config file cannot hold an empty line. */
+    public static final String NO_ROCK = "-";
+    private static final String[] DEFAULT_HOST_ROCKS = { "minecraft:stone", "etfuturum:deepslate",
+        "minecraft:netherrack", "minecraft:end_stone", "etfuturum:stone:1", "etfuturum:stone:3", "etfuturum:stone:5",
+        "etfuturum:tuff", "etfuturum:blackstone", "etfuturum:basalt", "etfuturum:calcite, oceansandcaves:calcite",
+        "etfuturum:dripstone_block, oceansandcaves:dripstone_block", "oceansandcaves:red_dripstone_block",
+        "oceansandcaves:scorched_stone", "oceansandcaves:sulfur", "oceansandcaves:cinnabar" };
 
     private static final int MAX_FORTUNE_CAP = 4096;
     private static final int MAX_XP_DROP = 255;
@@ -81,8 +105,14 @@ public class Config {
     public static boolean allowProcessing;
     public static boolean requireRegisteredMaterial;
     public static boolean strictOreGenSuppression;
-    public static String deepslateBlockId;
-    public static int deepslateMaxY;
+    /** Mode of the ores set to DEFAULT; never DEFAULT itself. */
+    public static OreGenMode genMode = OreGenMode.REPLACE;
+    public static boolean rawOreForAll;
+    public static VeinType veinType = VeinType.VANILLA;
+    public static int gregVeinSpacing = 3;
+    public static int gregVeinChance = 100;
+    /** Rocks an ore block can imitate, see {@link HostRock}; the position is the rock's number. */
+    public static String[] hostRocks = DEFAULT_HOST_ROCKS;
     public static boolean techModIntegration;
     public static int machineOutputMultiplier;
     public static boolean tinkersIntegration;
@@ -124,24 +154,68 @@ public class Config {
                 + "an existing natural host block, so placing an ore block by hand and ore inside generated structures "
                 + "are left alone. Turn off to fall back to event-only suppression.")
             .getBoolean(true);
-        Config.deepslateBlockId = config.get(
-            CATEGORY_GENERAL,
-            KEY_DEEPSLATE_BLOCK_ID,
-            "etfuturum:deepslate",
-            "Registry id (modid:name) of the deepslate block that hosts the deepslate ore variants (Et Futurum Requiem). "
-                + "You may list several comma-separated candidates (e.g. 'etfuturum:deepslate,quark:deepslate'); the "
-                + "first one that exists is used. If no listed mod is installed, the deepslate ore blocks are not "
-                + "registered at all and only stone-hosted ores generate; leave the value empty to skip them outright.")
-            .getString();
-        Config.deepslateMaxY = clampHeight(
+        Config.genMode = parseEnum(
             config.get(
                 CATEGORY_GENERAL,
-                KEY_DEEPSLATE_MAX_Y,
-                22,
-                "Overworld height at or below which ores generate as their deepslate variant; above it they use the "
-                    + "stone variant. Matches where the deepslate layer begins (default 22). Has no effect in the "
-                    + "Nether or End, which only ever get their own netherrack/end-stone variants.")
+                KEY_GEN_MODE,
+                OreGenMode.REPLACE.name(),
+                "World generation of every ore whose own GenMode is DEFAULT. CUSTOM: this mod's veins instead of the "
+                    + "ores of Minecraft and other mods. REPLACE: those ores keep generating by their own rules, in the "
+                    + "same places and amounts, but as this mod's blocks. VANILLA: leave them alone. DISABLED: no ore.")
+                .getString(),
+            OreGenMode.REPLACE,
+            KEY_GEN_MODE);
+        if (Config.genMode == OreGenMode.DEFAULT) Config.genMode = OreGenMode.REPLACE;
+        Config.rawOreForAll = config
+            .get(
+                CATEGORY_GENERAL,
+                KEY_RAW_ORE_FOR_ALL,
+                false,
+                "Turn raw ore on for every ore at once. Off, each ore follows its own EnableRawOre.")
+            .getBoolean(false);
+        Config.veinType = parseEnum(
+            config.get(
+                CATEGORY_GENERAL,
+                KEY_VEIN_TYPE,
+                VeinType.VANILLA.name(),
+                "Vein shape of the ores generated by this mod. VANILLA: small veins, several per chunk, like the "
+                    + "game's own ores. GREG: huge but rare flat veins in the style of GregTech, seven blocks thick "
+                    + "and up to several chunks wide, each made of a single ore. OreVeinType overrides this per ore.")
+                .getString(),
+            VeinType.VANILLA,
+            KEY_VEIN_TYPE);
+        Config.gregVeinSpacing = clamp(
+            config.get(
+                CATEGORY_GENERAL,
+                KEY_GREG_VEIN_SPACING,
+                3,
+                "GREG veins: distance between neighbouring veins in chunks (1-32). 3 is GregTech's own grid: one vein "
+                    + "in every 3x3 chunks. Raise it to make veins rarer.")
+                .getInt(),
+            1,
+            32);
+        Config.gregVeinChance = clampPercent(
+            config
+                .get(
+                    CATEGORY_GENERAL,
+                    KEY_GREG_VEIN_CHANCE,
+                    100,
+                    "GREG veins: percent chance that a cell of that grid holds a vein at all (1-100).")
                 .getInt());
+        Config.hostRocks = normalizeRocks(
+            config.get(
+                CATEGORY_GENERAL,
+                KEY_HOST_ROCKS,
+                DEFAULT_HOST_ROCKS,
+                "Rocks an ore block can sit in, one 'modid:name' or 'modid:name:meta' per line, " + HostRock.MAX_ROCKS
+                    + " at most. An ore generated in one of them shows that rock's own texture behind its pattern. "
+                    + "Several blocks on one line, separated by commas, share a number: the same rock from different "
+                    + "mods. Rocks of missing mods are ignored. A mined ore block always "
+                    + "shows the first rock, so that ore from different rocks stacks. The position in the list is saved in the world with "
+                    + "every ore block, so add new rocks at the end and put '-' in place of a removed one. More than "
+                    + HostRock.PAGE_SIZE
+                    + " lines need a second block id for every ore.")
+                .getStringList());
 
         // ---- Tech mod ore processing -------------------------------------------------------------------------------
         Config.techModIntegration = config.get(
@@ -204,13 +278,16 @@ public class Config {
 
         FortuneOres.debug(
             "General config: allowProcessing=%s, requireRegisteredMaterial=%s, strictOreGenSuppression=%s, "
-                + "deepslateBlockId=%s, deepslateMaxY=%d, techModIntegration=%s, machineOutputMultiplier=%d, "
+                + "genMode=%s, rawOreForAll=%s, veinType=%s, gregVeinSpacing=%d, gregVeinChance=%d, techModIntegration=%s, machineOutputMultiplier=%d, "
                 + "tinkersIntegration=%s, thaumcraftIntegration=%s, oreDictTooltips=%s, debugLogging=%s.",
             Config.allowProcessing,
             Config.requireRegisteredMaterial,
             Config.strictOreGenSuppression,
-            Config.deepslateBlockId,
-            Config.deepslateMaxY,
+            Config.genMode,
+            Config.rawOreForAll,
+            Config.veinType,
+            Config.gregVeinSpacing,
+            Config.gregVeinChance,
             Config.techModIntegration,
             Config.machineOutputMultiplier,
             Config.tinkersIntegration,
@@ -225,62 +302,44 @@ public class Config {
         // looks names up verbatim, so every direct category lookup has to lower-case first.
         for (Ore ore : FortuneOres.oreStorage) {
             String cat = ore.name.toLowerCase(Locale.ROOT);
-            // Defaults: every ore is a raw ore, nothing generates. RequireRegisteredMaterial then throws out whatever
-            // the pack has no material for, which is what keeps the wide default from registering a hundred unusable
-            // materials.
-            boolean defaultRaw = true;
             // Two independent settings decide how this ore is handled:
             // - EnableRawOre: mining a matching ore block (this mod's, vanilla, or another mod's) drops this mod's
             // chunk. Turn this on to keep foreign ores in the world but harvest chunks from them.
-            // - GenMode: VANILLA leaves foreign generation alone, CUSTOM generates own veins and suppresses foreign
-            // generation, DISABLED suppresses foreign generation without own veins or own blocks.
+            // - GenMode: where this ore comes from, see OreGenMode.
             ore.enableRawOre = config.get(
                 cat,
                 KEY_ENABLE_RAW_ORE,
-                defaultRaw,
+                ore.enableRawOre,
                 "Turn a mined " + ore.name
                     + " ore block (this mod's, vanilla, or from another mod) into this mod's chunk. Enable to keep "
                     + "other mods' ores in the world while still harvesting chunks from them. With this off, "
                     + "GenMode VANILLA or DISABLED the ore leaves the game entirely: its chunk gets no ore dictionary "
                     + "entry, no smelting recipe, no machine recipe, no icon and no place in the creative tab.")
-                .getBoolean(defaultRaw);
+                .getBoolean(ore.enableRawOre);
+            ore.dropFinishedItem = config.get(
+                cat,
+                KEY_DROP_FINISHED_ITEM,
+                ore.dropFinishedItem,
+                "With EnableRawOre off, drop the finished gem, crystal or dust from this mod's " + ore.name
+                    + " ore block, the way vanilla diamond and coal ore do. Off, the block drops itself, the way iron "
+                    + "ore does.")
+                .getBoolean(ore.dropFinishedItem);
             ConfigCategory oreCategory = config.getCategory(cat);
             if (oreCategory.containsKey(KEY_GEN_MODE)) {
-                String modeName = config
-                    .get(
-                        cat,
-                        KEY_GEN_MODE,
-                        OreGenMode.VANILLA.name(),
-                        "World generation mode for " + ore.name
-                            + ": VANILLA (leave foreign generation untouched), CUSTOM (generate own veins and suppress "
-                            + "foreign ore generation), DISABLED (suppress foreign ore generation without own veins or "
-                            + "own blocks).")
+                String modeName = config.get(cat, KEY_GEN_MODE, OreGenMode.DEFAULT.name(), genModeComment(ore))
                     .getString();
-                ore.genMode = parseGenMode(modeName, ore);
+                ore.genMode = parseEnum(modeName, OreGenMode.DEFAULT, ore.name + " " + KEY_GEN_MODE);
                 oreCategory.remove(LEGACY_KEY_ENABLE_ORE_GEN);
             } else {
-                boolean legacyEnableOreGen = config
-                    .get(
-                        cat,
-                        LEGACY_KEY_ENABLE_ORE_GEN,
-                        false,
-                        "Legacy switch migrated to GenMode: true -> CUSTOM, false -> VANILLA.")
-                    .getBoolean(false);
-                ore.genMode = legacyEnableOreGen ? OreGenMode.CUSTOM : OreGenMode.VANILLA;
-                config.get(
-                    cat,
-                    KEY_GEN_MODE,
-                    ore.genMode.name(),
-                    "World generation mode for " + ore.name
-                        + ": VANILLA (leave foreign generation untouched), CUSTOM (generate own veins and suppress "
-                        + "foreign ore generation), DISABLED (suppress foreign ore generation without own veins or own "
-                        + "blocks).")
+                if (oreCategory.containsKey(LEGACY_KEY_ENABLE_ORE_GEN)) {
+                    ore.genMode = oreCategory.get(LEGACY_KEY_ENABLE_ORE_GEN)
+                        .getBoolean(false) ? OreGenMode.CUSTOM : OreGenMode.VANILLA;
+                }
+                config.get(cat, KEY_GEN_MODE, ore.genMode.name(), genModeComment(ore))
                     .set(ore.genMode.name());
                 oreCategory.remove(LEGACY_KEY_ENABLE_ORE_GEN);
             }
-            // Derived: the chunk is 'active' (registered, ore-dicted and smeltable) when raw ore or custom generation
-            // is on.
-            ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
+            ore.refreshEnabled();
             // BaseDrop is the minimum chunk drop; BaseDropMax adds an upper bound for a random range (e.g. 4-8 for
             // redstone/lapis). SmeltCount multiplies the furnace output per chunk. Defaults come from setupOres().
             ore.dropCount = clamp(
@@ -310,7 +369,7 @@ public class Config {
                     .get(
                         cat,
                         KEY_MAX_DROP_WITH_FORTUNE,
-                        0,
+                        ore.maxDropWithFortune,
                         "Maximum " + ore.name
                             + " chunks dropped with Fortune; 0 means no cap. Only applies when EnableFortune is on.")
                     .getInt(),
@@ -403,35 +462,19 @@ public class Config {
                     .getInt(),
                 0,
                 3);
-            // Per-dimension toggles. All default on, so every ore generates everywhere until the player narrows it
-            // down. The Overworld toggle also governs modded stone/deepslate dimensions.
+            // Per-dimension toggles. The Overworld one also governs modded stone dimensions.
             ore.spawnOverworld = config
                 .get(
                     cat,
                     KEY_SPAWN_OVERWORLD,
-                    true,
-                    "Generate " + ore.name
-                        + " ore in the Overworld (and modded stone/deepslate dimensions). Switched off for every ore, "
-                        + "the stone and deepslate ore blocks are not registered at all.")
-                .getBoolean(true);
+                    ore.spawnOverworld,
+                    "Generate " + ore.name + " ore in the Overworld and in modded stone dimensions.")
+                .getBoolean(ore.spawnOverworld);
             ore.spawnNether = config
-                .get(
-                    cat,
-                    KEY_SPAWN_NETHER,
-                    true,
-                    "Generate " + ore.name
-                        + " ore in the Nether (netherrack). Switched off for every ore, the netherrack ore blocks are "
-                        + "not registered at all.")
-                .getBoolean(true);
-            ore.spawnEnd = config
-                .get(
-                    cat,
-                    KEY_SPAWN_END,
-                    true,
-                    "Generate " + ore.name
-                        + " ore in the End (end stone). Switched off for every ore, the end-stone ore blocks are not "
-                        + "registered at all.")
-                .getBoolean(true);
+                .get(cat, KEY_SPAWN_NETHER, ore.spawnNether, "Generate " + ore.name + " ore in the Nether.")
+                .getBoolean(ore.spawnNether);
+            ore.spawnEnd = config.get(cat, KEY_SPAWN_END, ore.spawnEnd, "Generate " + ore.name + " ore in the End.")
+                .getBoolean(ore.spawnEnd);
             ore.dimensionIds = config.get(
                 cat,
                 KEY_DIMENSION_IDS,
@@ -469,6 +512,8 @@ public class Config {
             if (ore.endMinY >= 0 && ore.endMaxY >= 0 && ore.endMaxY < ore.endMinY) {
                 ore.endMaxY = ore.endMinY;
             }
+            readGregVein(config, cat, ore);
+            readLook(config, cat, ore);
             // Biome restriction. Note that suppression of the foreign ore this one replaces is not biome-restricted -
             // GenMode CUSTOM/DISABLED replaces that ore everywhere, so narrowing the biomes down makes the ore
             // genuinely scarcer.
@@ -524,18 +569,152 @@ public class Config {
         }
     }
 
-    private static OreGenMode parseGenMode(String raw, Ore ore) {
-        if (raw != null) {
-            try {
-                return OreGenMode.valueOf(
-                    raw.trim()
-                        .toUpperCase(Locale.ROOT));
-            } catch (IllegalArgumentException ignored) {
-                // Fall through to the safe default and report it.
-            }
+    private static void readGregVein(Configuration config, String cat, Ore ore) {
+        ore.veinType = parseEnum(
+            config
+                .get(
+                    cat,
+                    KEY_ORE_VEIN_TYPE,
+                    ore.veinType.name(),
+                    "Vein shape of " + ore.name + ": DEFAULT (the general VeinType), VANILLA or GREG.")
+                .getString(),
+            ore.veinType,
+            ore.name + " " + KEY_ORE_VEIN_TYPE);
+        ore.gregVeinWeight = clamp(
+            config
+                .get(
+                    cat,
+                    KEY_GREG_VEIN_WEIGHT,
+                    ore.gregVeinWeight,
+                    "GREG veins: how often a vein is " + ore.name
+                        + " compared with the other ores; twice the weight is twice as many veins, 0 is none.")
+                .getInt(),
+            0,
+            1000);
+        ore.gregVeinSize = clamp(
+            config
+                .get(
+                    cat,
+                    KEY_GREG_VEIN_SIZE,
+                    ore.gregVeinSize,
+                    "GREG veins: how many blocks the vein may reach past its middle chunk on each side.")
+                .getInt(),
+            1,
+            64);
+        ore.gregVeinDensity = clamp(
+            config.get(
+                cat,
+                KEY_GREG_VEIN_DENSITY,
+                ore.gregVeinDensity,
+                "GREG veins: how tightly the vein is packed with ore; 1 is sparse, 5 is nearly solid in the middle.")
+                .getInt(),
+            1,
+            32);
+        ore.gregMinY = clamp(
+            config.get(cat, KEY_GREG_MIN_Y, ore.gregMinY, "GREG veins: lowest height; -1 uses OreMinY.")
+                .getInt(),
+            -1,
+            255);
+        ore.gregMaxY = clamp(
+            config.get(cat, KEY_GREG_MAX_Y, ore.gregMaxY, "GREG veins: highest height; -1 uses OreMaxY.")
+                .getInt(),
+            -1,
+            255);
+        if (ore.gregMinY >= 0 && ore.gregMaxY >= 0 && ore.gregMaxY < ore.gregMinY) ore.gregMaxY = ore.gregMinY;
+    }
+
+    private static void readLook(Configuration config, String cat, Ore ore) {
+        ore.texturePattern = clamp(
+            config
+                .get(
+                    cat,
+                    KEY_TEXTURE_PATTERN,
+                    ore.texturePattern,
+                    "Number of the pattern drawn over the rock, 1-" + OreLooks.PATTERN_COUNT + ".")
+                .getInt(),
+            1,
+            OreLooks.PATTERN_COUNT);
+        ore.rawTexturePattern = clamp(
+            config
+                .get(
+                    cat,
+                    KEY_RAW_TEXTURE_PATTERN,
+                    ore.rawTexturePattern,
+                    "Number of the raw ore item's pattern, 1-" + OreLooks.RAW_PATTERN_COUNT + ".")
+                .getInt(),
+            1,
+            OreLooks.RAW_PATTERN_COUNT);
+        String color = config
+            .get(
+                cat,
+                KEY_TEXTURE_COLOR,
+                formatColor(ore.textureColor),
+                "Colour of the ore block's and raw ore's pattern as RRGGBB.")
+            .getString();
+        int parsed = parseColor(color);
+        if (parsed < 0) {
+            FMLLog.warning("[FortuneOres] Invalid TextureColor '%s' for %s; using the default.", color, ore.name);
+        } else {
+            ore.textureColor = parsed;
         }
-        FMLLog.warning("[FortuneOres] Invalid GenMode '%s' for %s; using VANILLA.", raw, ore.name);
-        return OreGenMode.VANILLA;
+        ore.textureAnimation = parseEnum(
+            config.get(
+                cat,
+                KEY_TEXTURE_ANIMATION,
+                ore.textureAnimation.name(),
+                "Animation of the pattern: NONE, PULSE (slowly brightens and fades) or SHIMMER (a glint runs across).")
+                .getString(),
+            ore.textureAnimation,
+            ore.name + " " + KEY_TEXTURE_ANIMATION);
+    }
+
+    /** Parses {@code RRGGBB}, with or without a leading {@code #}; -1 when the text is no colour. */
+    public static int parseColor(String text) {
+        String digits = text == null ? "" : text.trim();
+        if (digits.startsWith("#")) digits = digits.substring(1);
+        return digits.matches("[0-9a-fA-F]{6}") ? Integer.parseInt(digits, 16) : -1;
+    }
+
+    public static String formatColor(int color) {
+        return String.format("%06X", color);
+    }
+
+    public static String[] defaultHostRocks() {
+        return DEFAULT_HOST_ROCKS.clone();
+    }
+
+    /** Trims the list, marks unused numbers in the middle and drops those at the end. */
+    public static String[] normalizeRocks(String[] rocks) {
+        List<String> result = new ArrayList<String>();
+        for (String rock : rocks) {
+            String id = rock == null ? "" : rock.trim();
+            result.add(id.isEmpty() ? NO_ROCK : id);
+        }
+        while (!result.isEmpty() && result.get(result.size() - 1)
+            .equals(NO_ROCK)) result.remove(result.size() - 1);
+        if (result.size() > HostRock.MAX_ROCKS) {
+            FMLLog.warning("[FortuneOres] Only the first %d host rocks are used.", HostRock.MAX_ROCKS);
+        }
+        return result.toArray(new String[0]);
+    }
+
+    private static <E extends Enum<E>> E parseEnum(String raw, E fallback, String setting) {
+        try {
+            return Enum.valueOf(
+                fallback.getDeclaringClass(),
+                raw.trim()
+                    .toUpperCase(Locale.ROOT));
+        } catch (IllegalArgumentException e) {
+            FMLLog.warning("[FortuneOres] Invalid value '%s' for %s; using %s.", raw, setting, fallback);
+            return fallback;
+        }
+    }
+
+    private static String genModeComment(Ore ore) {
+        return "Where " + ore.name
+            + " ore comes from: DEFAULT (the general GenMode), VANILLA (leave the ores of Minecraft and other mods "
+            + "alone), REPLACE (they generate by their own rules, but as this mod's block), CUSTOM (this mod's own "
+            + "veins instead of them), DISABLED (none at all).";
     }
 
     private static int clamp(int value, int min, int max) {
@@ -619,8 +798,13 @@ public class Config {
         set(CATEGORY_GENERAL, KEY_ALLOW_PROCESSING, Config.allowProcessing);
         set(CATEGORY_GENERAL, KEY_REQUIRE_REGISTERED_MATERIAL, Config.requireRegisteredMaterial);
         set(CATEGORY_GENERAL, KEY_STRICT_ORE_GEN_SUPPRESSION, Config.strictOreGenSuppression);
-        set(CATEGORY_GENERAL, KEY_DEEPSLATE_BLOCK_ID, Config.deepslateBlockId == null ? "" : Config.deepslateBlockId);
-        set(CATEGORY_GENERAL, KEY_DEEPSLATE_MAX_Y, Config.deepslateMaxY);
+        set(CATEGORY_GENERAL, KEY_GEN_MODE, Config.genMode.name());
+        set(CATEGORY_GENERAL, KEY_RAW_ORE_FOR_ALL, Config.rawOreForAll);
+        set(CATEGORY_GENERAL, KEY_VEIN_TYPE, Config.veinType.name());
+        set(CATEGORY_GENERAL, KEY_GREG_VEIN_SPACING, Config.gregVeinSpacing);
+        set(CATEGORY_GENERAL, KEY_GREG_VEIN_CHANCE, Config.gregVeinChance);
+        Config.hostRocks = normalizeRocks(Config.hostRocks);
+        set(CATEGORY_GENERAL, KEY_HOST_ROCKS, Config.hostRocks);
         set(CATEGORY_GENERAL, KEY_TECH_MOD_INTEGRATION, Config.techModIntegration);
         set(CATEGORY_GENERAL, KEY_MACHINE_OUTPUT_MULTIPLIER, Config.machineOutputMultiplier);
         set(CATEGORY_GENERAL, KEY_TINKERS_INTEGRATION, Config.tinkersIntegration);
@@ -632,11 +816,12 @@ public class Config {
         // Every ore's settings live in its own category, exactly as they are read back in the constructor.
         for (Ore ore : FortuneOres.oreStorage) {
             String cat = ore.name.toLowerCase(Locale.ROOT);
-            ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
+            ore.refreshEnabled();
             configuration.getCategory(cat)
                 .remove(LEGACY_KEY_ENABLE_ORE_GEN);
 
             set(cat, KEY_ENABLE_RAW_ORE, ore.enableRawOre);
+            set(cat, KEY_DROP_FINISHED_ITEM, ore.dropFinishedItem);
             set(cat, KEY_GEN_MODE, ore.genMode.name());
             set(cat, KEY_ENABLE_FORTUNE, ore.enableFortune);
             set(cat, KEY_MAX_DROP_WITH_FORTUNE, ore.maxDropWithFortune);
@@ -661,6 +846,16 @@ public class Config {
             set(cat, KEY_END_MIN_Y, ore.endMinY);
             set(cat, KEY_END_MAX_Y, ore.endMaxY);
             set(cat, KEY_BIOMES, ore.biomeRules);
+            set(cat, KEY_ORE_VEIN_TYPE, ore.veinType.name());
+            set(cat, KEY_GREG_VEIN_WEIGHT, ore.gregVeinWeight);
+            set(cat, KEY_GREG_VEIN_SIZE, ore.gregVeinSize);
+            set(cat, KEY_GREG_VEIN_DENSITY, ore.gregVeinDensity);
+            set(cat, KEY_GREG_MIN_Y, ore.gregMinY);
+            set(cat, KEY_GREG_MAX_Y, ore.gregMaxY);
+            set(cat, KEY_TEXTURE_PATTERN, ore.texturePattern);
+            set(cat, KEY_RAW_TEXTURE_PATTERN, ore.rawTexturePattern);
+            set(cat, KEY_TEXTURE_COLOR, formatColor(ore.textureColor));
+            set(cat, KEY_TEXTURE_ANIMATION, ore.textureAnimation.name());
         }
 
         configuration.save();
@@ -671,18 +866,14 @@ public class Config {
     /** Refreshes the live runtime caches that depend on the staged configuration. */
     public static void onRuntimeConfigChanged() {
         for (Ore ore : FortuneOres.oreStorage) {
-            ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
+            ore.refreshEnabled();
             ore.biomes = BiomeFilter.parse(ore.name, ore.biomeRules);
         }
-        FortuneOres.refreshDeepslateBlock();
+        HostRock.resolve();
         FortuneOres.resolveForeignBlocks();
-        for (OreHost host : OreHost.values()) {
-            if (host.groupBlocks == null) continue;
-            for (net.minecraft.block.Block block : host.groupBlocks) {
-                if (block instanceof BlockFortuneOre) {
-                    ((BlockFortuneOre) block).refreshHarvestLevels();
-                }
-            }
+        FortuneOres.resolveFinishedDrops();
+        for (Ore ore : FortuneOres.oreStorage) {
+            for (Block block : ore.blocks()) ((BlockFortuneOre) block).refreshHarvestLevel();
         }
         OreSwapper.rebuild();
         OreGenSuppressor.rebuild();

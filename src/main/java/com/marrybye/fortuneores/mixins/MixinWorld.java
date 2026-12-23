@@ -12,7 +12,7 @@ import com.marrybye.fortuneores.common.world.OreGenSuppressor;
 
 /**
  * Denies the placement of a foreign ore block while a chunk is being generated, for every ore this mod generates
- * itself.
+ * itself, or places this mod's block instead of it in REPLACE mode.
  *
  * <p>
  * {@code OreGenEvent.GenerateMinable} only reaches generators that bother to fire it. Vanilla emerald does not - it is
@@ -30,11 +30,13 @@ import com.marrybye.fortuneores.common.world.OreGenSuppressor;
 public class MixinWorld {
 
     @Inject(method = "setBlock(IIILnet/minecraft/block/Block;II)Z", at = @At("HEAD"), cancellable = true)
-    private void fortuneores$denyForeignOreGen(int x, int y, int z, Block block, int meta, int flags,
+    private void fortuneores$handleForeignOreGen(int x, int y, int z, Block block, int meta, int flags,
         CallbackInfoReturnable<Boolean> cir) {
         if (OreGenSuppressor.shouldSuppress((World) (Object) this, x, y, z, block, meta)) {
             // Same outcome as a denied ore-gen event: the vein simply never appears, the host block stays put.
             cir.setReturnValue(false);
+        } else if (OreGenSuppressor.replace((World) (Object) this, x, y, z, block, meta)) {
+            cir.setReturnValue(true);
         }
     }
 }

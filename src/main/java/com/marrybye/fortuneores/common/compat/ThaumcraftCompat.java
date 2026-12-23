@@ -3,14 +3,11 @@ package com.marrybye.fortuneores.common.compat;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Method;
 
-import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
 import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.common.config.Config;
-import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
 import com.marrybye.fortuneores.common.ore.Ore;
-import com.marrybye.fortuneores.common.ore.OreHost;
 
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -71,19 +68,15 @@ public final class ThaumcraftCompat {
             Object chunkAspects = aspects.plusEarth(list, Math.max(1, ore.smeltCount));
             if (chunkAspects == null) continue;
 
-            if (aspects.assign(new ItemStack(FortuneOres.itemChunk, 1, ore.meta), chunkAspects)) chunks++;
+            if (ore.oreDicted && aspects.assign(new ItemStack(FortuneOres.itemChunk, 1, ore.meta), chunkAspects))
+                chunks++;
 
             // A silk-touched ore block holds everything the chunks it would have dropped hold.
             Object blockAspects = aspects.plusEarth(list, Math.max(1, ore.dropCount) * Math.max(1, ore.smeltCount));
             if (blockAspects == null) continue;
 
-            int offset = ore.meta % BlockFortuneOre.GROUP_SIZE;
-            for (OreHost host : OreHost.values()) {
-                if (!ore.usesHost(host)) continue;
-                Block block = host.blockFor(ore);
-                if (block == null) continue;
-
-                if (aspects.assign(new ItemStack(block, 1, offset), blockAspects)) blocks++;
+            for (ItemStack block : ore.blockStacks()) {
+                if (aspects.assign(block, blockAspects)) blocks++;
             }
         }
 

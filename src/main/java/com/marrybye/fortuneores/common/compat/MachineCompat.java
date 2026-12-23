@@ -7,15 +7,12 @@ import java.util.ArrayList;
 import java.util.Iterator;
 import java.util.List;
 
-import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 import net.minecraft.nbt.NBTTagCompound;
 
 import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.common.config.Config;
-import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
 import com.marrybye.fortuneores.common.ore.Ore;
-import com.marrybye.fortuneores.common.ore.OreHost;
 
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -104,30 +101,24 @@ public final class MachineCompat {
         if (output == null) {
             // Nothing to grind this material into: the ore block still doubles, into the chunks it would have dropped.
             // The chunk itself is left alone - it is the end of the line until the pack provides a dust or a gem.
+            // Without raw ore there is no chunk either, and the block goes straight into the furnace.
+            if (!ore.oreDicted) return 0;
             return registerBlocks(ore, machines, sized(chunk, multiplier * dropCount));
         }
 
         // With AllowProcessing off the chunk carries a raw* tag instead of ore*, so other mods' machines leave it
         // alone; also skip grinding it in our own machines, matching the original "furnace only" intent.
-        if (Config.allowProcessing) {
+        if (Config.allowProcessing && ore.oreDicted) {
             recipes += addRecipe(machines, chunk, sized(output, multiplier * smeltCount));
         }
         recipes += registerBlocks(ore, machines, sized(output, multiplier * dropCount * smeltCount));
         return recipes;
     }
 
-    /** Registers the same output for all four host variants (stone / deepslate / netherrack / end stone). */
+    /** Registers the same output for the ore block over every rock. */
     private static int registerBlocks(Ore ore, List<Machine> machines, ItemStack output) {
-        int offset = ore.meta % BlockFortuneOre.GROUP_SIZE;
         int recipes = 0;
-
-        for (OreHost host : OreHost.values()) {
-            if (!ore.usesHost(host)) continue;
-            Block block = host.blockFor(ore);
-            if (block == null) continue;
-
-            recipes += addRecipe(machines, new ItemStack(block, 1, offset), output);
-        }
+        for (ItemStack block : ore.blockStacks()) recipes += addRecipe(machines, block, output);
         return recipes;
     }
 

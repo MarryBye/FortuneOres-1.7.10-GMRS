@@ -22,6 +22,13 @@ public final class OreCatalog {
 
     public ArrayList<Ore> build() {
         setupOres();
+        setupFinishedDrops();
+        setupRawOre();
+        setupGemXp();
+        setupGregVeins();
+        OreLooks.apply(ores);
+        // Snapshot the shipped values before Config reads the file, so the in-game screen can reset to them.
+        for (Ore ore : ores) ore.captureDefaults();
         return ores;
     }
 
@@ -33,11 +40,13 @@ public final class OreCatalog {
     public enum OreRarity {
 
         // xpMin, xpMax, xpSmelt, then world-gen defaults: minY, maxY, veinSize, veinsPerChunk, veinChance,
-        // harvestLevel.
-        COMMON(1, 4, 0.4f, 0, 80, 12, 2, 100, 1),
-        UNCOMMON(2, 5, 0.6f, 0, 64, 9, 2, 70, 1),
-        RARE(3, 7, 0.9f, 4, 40, 6, 1, 45, 2),
-        EPIC(4, 8, 1.2f, 4, 24, 5, 1, 20, 3);
+        // harvestLevel, gregVeinWeight.
+        // Mining XP is measured against vanilla: common ores pay like coal, rare ones like lapis, epic ones slightly
+        // more than diamond.
+        COMMON(0, 2, 0.4f, 0, 80, 12, 2, 100, 1, 80),
+        UNCOMMON(1, 3, 0.6f, 0, 64, 9, 2, 70, 1, 40),
+        RARE(2, 5, 0.9f, 4, 40, 6, 1, 45, 2, 20),
+        EPIC(4, 8, 1.2f, 4, 24, 5, 1, 20, 3, 10);
 
         public final int xpMin;
         public final int xpMax;
@@ -48,9 +57,10 @@ public final class OreCatalog {
         public final int veinsPerChunk;
         public final int veinChance;
         public final int harvestLevel;
+        public final int gregVeinWeight;
 
         OreRarity(int xpMin, int xpMax, float xpSmelt, int minY, int maxY, int veinSize, int veinsPerChunk,
-            int veinChance, int harvestLevel) {
+            int veinChance, int harvestLevel, int gregVeinWeight) {
             this.xpMin = xpMin;
             this.xpMax = xpMax;
             this.xpSmelt = xpSmelt;
@@ -60,6 +70,7 @@ public final class OreCatalog {
             this.veinsPerChunk = veinsPerChunk;
             this.veinChance = veinChance;
             this.harvestLevel = harvestLevel;
+            this.gregVeinWeight = gregVeinWeight;
         }
     }
 
@@ -72,6 +83,7 @@ public final class OreCatalog {
         newOre.veinsPerChunk = rarity.veinsPerChunk;
         newOre.veinChance = rarity.veinChance;
         newOre.harvestLevel = rarity.harvestLevel;
+        newOre.gregVeinWeight = rarity.gregVeinWeight;
         newOre.addOreName(oreName);
         // The ingot/gem/dust names are derived from this at smelting time, in that priority order.
         newOre.addSmeltBase(oreName);
@@ -103,14 +115,6 @@ public final class OreCatalog {
         for (String blockId : blockIds) {
             ore.addForeignBlockId(blockId);
         }
-    }
-
-    /**
-     * Overrides the texture file used for the last-added ore. Needed when the texture file name differs from the
-     * lower-cased ore-dictionary name (e.g. multi-word "certus_quartz" or the intentionally misspelled "mangnanese").
-     */
-    private void setTexture(String texture) {
-        ores.get(nextMeta - 1).texture = texture;
     }
 
     /**
@@ -155,6 +159,13 @@ public final class OreCatalog {
      */
     private void setBiomes(String... rules) {
         ores.get(nextMeta - 1).biomeRules = rules;
+    }
+
+    /** Keeps the last-added ore to vanilla stone dimensions, where vanilla itself puts it. */
+    private void setOverworldOnly() {
+        Ore ore = ores.get(nextMeta - 1);
+        ore.spawnNether = false;
+        ore.spawnEnd = false;
     }
 
     /** Overrides the pickaxe tier the last-added ore needs (0 = wood, 1 = stone, 2 = iron, 3 = diamond). */
@@ -226,13 +237,13 @@ public final class OreCatalog {
     }
 
     /**
-     * The mod's ore catalogue. Every entry ships on as a raw ore and off as a world generator (see {@link Config}),
-     * and an ore whose material the pack does not provide drops out on its own, which is why every ore carries a full
-     * set of world-gen defaults for the day a player switches its generation on.
+     * The mod's ore catalogue. Every entry ships generating its own block in place of the foreign ore (see
+     * {@link Config}), and an ore whose material the pack does not provide drops out on its own.
      *
      * <p>
-     * The shipped balance: the ores a modpack's progression is built on (coal, iron, copper, tin, aluminium, osmium,
-     * gold, redstone, lapis, diamond, the certus quartzes, draconium) generate in every biome, and only their vein size
+     * The shipped balance: the vanilla ores keep the vein counts, sizes, heights and dimensions of Minecraft 1.7.10,
+     * since they replace vanilla's own. The other ores a modpack's progression is built on (copper, tin, aluminium,
+     * osmium, the certus quartzes, draconium) generate in every biome, and only their vein size
      * and per-attempt chance separate common from rare. Everything that is flavour rather than progression - the gems,
      * the Thaumcraft infused ores, the Nether metals - is keyed to the biomes it thematically belongs in, so exploring
      * a new biome is what opens up a new material. Nether-only materials get their biome rule rather than a dimension
@@ -243,7 +254,8 @@ public final class OreCatalog {
         addUniversalOre("Copper", OreRarity.COMMON);
         setVeins(0, 80, 10, 2, 100);
         addUniversalOre("Iron", OreRarity.COMMON);
-        setVeins(0, 80, 10, 2, 100);
+        setVeins(0, 63, 8, 20, 100);
+        setOverworldOnly();
         addUniversalOre("Tin", OreRarity.COMMON);
         setVeins(0, 80, 9, 2, 90);
         addUniversalOre("Lead", OreRarity.COMMON);
@@ -265,7 +277,6 @@ public final class OreCatalog {
         addUniversalOre("Lithium", OreRarity.UNCOMMON);
         addUniversalOre("Magnesium", OreRarity.UNCOMMON);
         addUniversalOre("Manganese", OreRarity.UNCOMMON);
-        setTexture("mangnanese"); // texture ships under the misspelled "mangnanese" file name
         addAlias("Mangnanese");
         addUniversalOre("Cinnabar", OreRarity.UNCOMMON, "quicksilver");
         // Thaumcraft packs its ores into one "blockCustomOre" (0 = cinnabar, 1-6 = infused stone, 7 = amber-bearing
@@ -294,7 +305,8 @@ public final class OreCatalog {
 
         // ---- Rare metals ------------------------------------------------------------------------------------------
         addUniversalOre("Gold", OreRarity.RARE);
-        setVeins(0, 34, 8, 1, 70);
+        setVeins(0, 31, 8, 2, 100);
+        setOverworldOnly();
         addUniversalOre("Platinum", OreRarity.RARE);
         addUniversalOre("Titanium", OreRarity.RARE);
         addUniversalOre("Tungsten", OreRarity.RARE);
@@ -328,13 +340,9 @@ public final class OreCatalog {
         addUniversalOre("Lutetium", OreRarity.RARE);
         addUniversalOre("Adamantium", OreRarity.RARE);
         addUniversalOre("CrimsonIron", OreRarity.RARE);
-        setTexture("crimson_iron");
         addUniversalOre("DeepIron", OreRarity.RARE);
-        setTexture("deep_iron");
         addUniversalOre("ShadowIron", OreRarity.RARE);
-        setTexture("shadow_iron");
         addUniversalOre("AstralSilver", OreRarity.RARE);
-        setTexture("astral_silver");
 
         // ---- Metallurgy metals ------------------------------------------------------------------------------------
         addUniversalOre("Carmot", OreRarity.RARE);
@@ -369,7 +377,6 @@ public final class OreCatalog {
         addUniversalOre("Rune", OreRarity.RARE);
         addUniversalOre("Solar", OreRarity.RARE);
         addUniversalOre("Virox", OreRarity.RARE);
-        setTexture("viroxores");
 
         // ---- Epic / high-tier metals ------------------------------------------------------------------------------
         addUniversalOre("Iridium", OreRarity.EPIC);
@@ -387,7 +394,6 @@ public final class OreCatalog {
         addUniversalOre("Starsteel", OreRarity.EPIC);
         addAlias("StarSteel");
         addUniversalOre("AstralStarmetal", OreRarity.EPIC);
-        setTexture("astral_starmetal");
         addAlias("Starmetal");
         addUniversalOre("Draconium", OreRarity.EPIC);
         addAlias("DraconiumEnd");
@@ -402,20 +408,18 @@ public final class OreCatalog {
         // ---- AbyssalCraft coralium tiers --------------------------------------------------------------------------
         addUniversalOre("Coralium", OreRarity.RARE);
         addUniversalOre("CoraliumPearl", OreRarity.EPIC);
-        setTexture("coralium_pearl");
         addUniversalOre("PearlescentCoralium", OreRarity.EPIC);
-        setTexture("pearlescent_coralium");
         addUniversalOre("LiquifiedCoralium", OreRarity.EPIC);
-        setTexture("liquified_coralium");
 
         // ---- Gems -------------------------------------------------------------------------------------------------
         addUniversalOre("Emerald", OreRarity.RARE);
         // Vanilla emerald ore drops a finished emerald item, so it is matched by block instance (like coal/diamond) in
         // addition to the ore-dictionary matching above; mining it yields the emerald chunk.
         addVanillaBlock(Blocks.emerald_ore);
-        // Kept to the mountains vanilla puts it in, and in single blocks rather than veins (size 3 lands 1-2).
-        setVeins(4, 34, 3, 1, 50);
-        setBiomes("type:MOUNTAIN", "type:HILLS");
+        // Kept to the mountains vanilla puts it in, and in single blocks rather than veins: 3-8 of them per chunk.
+        setVeins(4, 31, 1, 6, 100);
+        setBiomes("type:MOUNTAIN");
+        setOverworldOnly();
         addUniversalOre("Ruby", OreRarity.RARE);
         // The gems are coloured by where they come from: red for heat and dry stone...
         setVeins(4, 32, 4, 1, 40);
@@ -441,51 +445,45 @@ public final class OreCatalog {
         // ignored when AE2 is absent. A chunk smelts back into AE2's crystal, falling back to the usual
         // ingot/gem/dust lookup when some other mod provides the material.
         addUniversalOre("CertusQuartz", OreRarity.RARE, "crystalCertusQuartz");
-        setTexture("certus_quartz");
         addForeignBlock("appliedenergistics2:tile.OreQuartz");
         setDrops(2, 4);
         setVeins(0, 40, 8, 2, 90);
         addUniversalOre("ChargedCertusQuartz", OreRarity.RARE, "crystalChargedCertusQuartz");
-        setTexture("charged_certus_quartz");
         addForeignBlock("appliedenergistics2:tile.OreQuartzCharged");
         setDrops(1, 2);
         setVeins(0, 40, 3, 1, 25);
         addUniversalOre("ArcaneCrystal", OreRarity.RARE);
-        setTexture("arcane_crystal");
         addUniversalOre("RockCrystal", OreRarity.RARE);
-        setTexture("rock_crystal");
 
         // ---- Vanilla ores (drop a finished item, matched by block instead of ore dictionary) ----------------------
-        // A chunk always smelts 1:1; the "how many" lives on the drop side as a random range, so redstone/lapis get a
-        // genuine 4-8 spread (impossible with a fixed furnace recipe) that also scales with Fortune. Diamond and coal
-        // drop a single chunk. All four ranges plus a deterministic SmeltCount multiplier are overridable in the
-        // config.
+        // Drops, mining XP and world generation are vanilla's own; Fortune on redstone stops at 8, close to vanilla's
+        // smaller bonus. A drop smelts 1:1.
         // Trailing args after smeltCount: xpDropMin, xpDropMax, minY, maxY, veinSize, veinsPerChunk, harvestLevel,
-        // then the vanilla block(s). Mining XP mirrors vanilla; the vein tuning is the mod's historical world-gen.
-        // The vanilla four are the backbone, so they keep vanilla's height bands and stay in every biome; only the vein
-        // counts are brought in line with the rest of the mod (few attempts per chunk, rarity through the chance).
-        addVanillaOre("Coal", new ItemStack(Items.coal), 0.1f, 1, 1, 1, 0, 2, 0, 128, 12, 2, 0, Blocks.coal_ore);
-        addVanillaOre("Diamond", new ItemStack(Items.diamond), 0.5f, 1, 1, 1, 3, 7, 1, 16, 6, 1, 2, Blocks.diamond_ore);
-        setVeinChance(60);
+        // then the vanilla block(s).
+        addVanillaOre("Coal", new ItemStack(Items.coal), 0.1f, 1, 1, 1, 0, 2, 0, 127, 16, 20, 0, Blocks.coal_ore);
+        setOverworldOnly();
+        addVanillaOre("Diamond", new ItemStack(Items.diamond), 0.5f, 1, 1, 1, 3, 7, 0, 15, 7, 1, 2, Blocks.diamond_ore);
+        setOverworldOnly();
         addVanillaOre(
             "Redstone",
             new ItemStack(Items.redstone),
             0.1f,
-            2,
-            8,
+            4,
+            5,
             1,
             1,
             5,
-            1,
-            16,
+            0,
+            15,
+            7,
             8,
-            1,
             2,
             Blocks.redstone_ore,
             Blocks.lit_redstone_ore);
-        setVeinChance(80);
-        addVanillaOre("Lapis", new ItemStack(Items.dye, 1, 4), 0.1f, 2, 8, 1, 2, 5, 1, 31, 7, 1, 1, Blocks.lapis_ore);
-        setVeinChance(60);
+        ores.get(nextMeta - 1).maxDropWithFortune = 8;
+        setOverworldOnly();
+        addVanillaOre("Lapis", new ItemStack(Items.dye, 1, 4), 0.1f, 4, 8, 1, 2, 5, 0, 30, 6, 1, 1, Blocks.lapis_ore);
+        setOverworldOnly();
 
         // ---- Later additions (always append; inserting mid-list would shift existing chunk metadata) ---------------
         addUniversalOre("Topaz", OreRarity.RARE); // Ruby/Sapphire/Emerald already exist above
@@ -509,12 +507,22 @@ public final class OreCatalog {
         addUniversalOre("Shadow", OreRarity.EPIC, "ingotShadowmetal");
         // Draconium (Draconic Evolution) already exists above as an ore-dicted chunk; only its world-gen block is new.
 
-        // Nether Quartz - the mod's own ore/chunk (overworld, deepslate, nether and end variants, like every ore now).
-        // Its chunk drops 1-2 per block before Fortune, grants mining XP and smelts into a single vanilla quartz. It is
-        // also matched to the vanilla nether-quartz ore block, so if foreign ore generation is re-enabled, mining that
-        // block yields our chunk too. Args after smeltCount: xpDropMin, xpDropMax, minY, maxY, veinSize, veinsPerChunk,
-        // harvestLevel, then the vanilla block(s).
-        addVanillaOre("Quartz", new ItemStack(Items.quartz), 0.2f, 1, 2, 1, 2, 5, 10, 118, 12, 2, 0, Blocks.quartz_ore);
+        // Nether quartz with vanilla's own drop, XP and generation. Args as above.
+        addVanillaOre(
+            "Quartz",
+            new ItemStack(Items.quartz),
+            0.2f,
+            1,
+            1,
+            1,
+            2,
+            5,
+            10,
+            117,
+            13,
+            16,
+            0,
+            Blocks.quartz_ore);
         // Nether quartz stays a Nether material; the biome rule also catches modded Nether-tagged biomes, and it keeps
         // the ore out of the End, which SpawnInNether alone would not.
         setBiomes("type:NETHER");
@@ -529,46 +537,128 @@ public final class OreCatalog {
         // Each aspect is also keyed to the ground that aspect belongs to, so a thaumaturge has to travel for a full set
         // of primal shards rather than strip-mine one hill.
         addUniversalOre("InfusedAir", OreRarity.RARE, "shardAir");
-        setTexture("infused_air");
         addForeignBlock("Thaumcraft:blockCustomOre:1");
         setDrops(2, 3);
         setVeins(0, 30, 4, 1, 35);
         setBiomes("type:MOUNTAIN", "type:HILLS", "type:PLAINS");
         addUniversalOre("InfusedFire", OreRarity.RARE, "shardFire");
-        setTexture("infused_fire");
         addForeignBlock("Thaumcraft:blockCustomOre:2");
         setDrops(2, 3);
         setVeins(0, 30, 4, 1, 35);
         setBiomes("type:HOT", "type:NETHER", "type:MESA", "type:SANDY");
         setNetherHeight(32, 110);
         addUniversalOre("InfusedWater", OreRarity.RARE, "shardWater");
-        setTexture("infused_water");
         addForeignBlock("Thaumcraft:blockCustomOre:3");
         setDrops(2, 3);
         setVeins(0, 30, 4, 1, 35);
         setBiomes("type:WATER", "type:SWAMP", "type:BEACH", "type:WET");
         addUniversalOre("InfusedEarth", OreRarity.RARE, "shardEarth");
-        setTexture("infused_earth");
         addForeignBlock("Thaumcraft:blockCustomOre:4");
         setDrops(2, 3);
         setVeins(0, 30, 4, 1, 35);
         setBiomes("type:FOREST", "type:JUNGLE", "type:DENSE", "type:MUSHROOM");
         addUniversalOre("InfusedOrder", OreRarity.RARE, "shardOrder");
-        setTexture("infused_order");
         addForeignBlock("Thaumcraft:blockCustomOre:5");
         setDrops(2, 3);
         setVeins(0, 30, 4, 1, 35);
         setBiomes("type:MAGICAL", "type:SNOWY", "type:COLD", "type:MUSHROOM");
         addUniversalOre("InfusedEntropy", OreRarity.RARE, "shardEntropy");
-        setTexture("infused_entropy");
         addForeignBlock("Thaumcraft:blockCustomOre:6");
         setDrops(2, 3);
         setVeins(0, 30, 4, 1, 35);
         setBiomes("type:WASTELAND", "type:DEAD", "type:SPOOKY", "type:END");
         setEndHeight(40, 75);
+    }
 
-        // Snapshot the shipped values before Config reads the file, so the in-game screen can reset to them.
-        for (Ore ore : ores) ore.captureDefaults();
+    /** Ores that hold a finished gem, crystal or dust and give it up without a furnace, like vanilla's own. */
+    private void setupFinishedDrops() {
+        for (String name : new String[] { "Coal", "Diamond", "Redstone", "Lapis", "Quartz", "Emerald", "Ruby",
+            "Sapphire", "Peridot", "Amethyst", "Aquamarine", "Onyx", "Anglesite", "Benitoite", "CertusQuartz",
+            "ChargedCertusQuartz", "ArcaneCrystal", "RockCrystal", "Topaz", "Malachite", "Tanzanite", "Amber",
+            "Crystal", "InfusedAir", "InfusedFire", "InfusedWater", "InfusedEarth", "InfusedOrder", "InfusedEntropy",
+            "Dilithium", "Apatite", "Ambrosium", "Zanite", "CoraliumPearl" }) {
+            find(name).dropFinishedItem = true;
+        }
+    }
+
+    /** Every ore drops raw ore, except those that give up a finished item. */
+    private void setupRawOre() {
+        for (Ore ore : ores) ore.enableRawOre = !ore.dropFinishedItem;
+    }
+
+    /** Precious stones pay the experience of vanilla emerald and diamond. */
+    private void setupGemXp() {
+        for (String name : new String[] { "Emerald", "Ruby", "Sapphire", "Peridot", "Amethyst", "Aquamarine", "Onyx",
+            "Benitoite", "Topaz", "Malachite", "Tanzanite" }) {
+            Ore ore = find(name);
+            ore.xpDropMin = 3;
+            ore.xpDropMax = 7;
+        }
+    }
+
+    /**
+     * Weight, size, density and height of the Greg veins, taken from the ore layers of GregTech 5 whose primary ore
+     * this is. Ores GregTech has no layer for, or only one above the terrain of 1.7.10, keep the values of their rarity
+     * and their own height band.
+     */
+    private void setupGregVeins() {
+        greg("Copper", 80, 24, 3, 5, 60);
+        greg("Iron", 120, 24, 3, 10, 40);
+        greg("Tin", 50, 24, 4);
+        greg("Lead", 40, 16, 4, 5, 45);
+        greg("Osmium", 10, 16, 2, 5, 30);
+        greg("Aluminum", 80, 24, 3, 10, 80);
+        greg("Bauxite", 80, 24, 3, 10, 80);
+        greg("Silver", 40, 16, 4, 5, 45);
+        greg("Nickel", 40, 16, 2, 10, 40);
+        greg("Manganese", 20, 16, 2, 20, 30);
+        greg("Apatite", 60, 16, 2, 40, 60);
+        greg("Saltpeter", 40, 16, 3, 5, 45);
+        greg("Gold", 160, 32, 2, 30, 60);
+        greg("Platinum", 5, 16, 2, 40, 50);
+        greg("Titanium", 16, 16, 2, 10, 70);
+        greg("Tungsten", 16, 30, 2, 5, 25);
+        greg("Thorium", 30, 24, 2, 10, 60);
+        greg("Uranium", 20, 16, 2, 20, 30);
+        greg("Desh", 30, 16, 2, 5, 40);
+        greg("Iridium", 10, 16, 2, 15, 40);
+        greg("Draconium", 40, 16, 1, 20, 40);
+        greg("Emerald", 30, 16, 2, 5, 30);
+        greg("Sapphire", 60, 16, 2, 10, 40);
+        greg("Ruby", 60, 16, 2, 10, 40);
+        greg("Peridot", 60, 16, 2, 10, 40);
+        greg("Coal", 80, 32, 5, 30, 80);
+        greg("Diamond", 40, 16, 1, 5, 20);
+        greg("Redstone", 60, 24, 2, 5, 40);
+        greg("Lapis", 40, 16, 4, 20, 50);
+        greg("Quartz", 80, 24, 4, 40, 80);
+        greg("InfusedAir", 16, 16, 2, 5, 35);
+        greg("InfusedFire", 16, 16, 2, 5, 35);
+        greg("InfusedWater", 16, 16, 2, 5, 35);
+        greg("InfusedEarth", 16, 16, 2, 5, 35);
+        greg("InfusedOrder", 16, 16, 2, 5, 35);
+        greg("InfusedEntropy", 16, 16, 2, 5, 35);
+    }
+
+    private void greg(String name, int weight, int size, int density) {
+        Ore ore = find(name);
+        ore.gregVeinWeight = weight;
+        ore.gregVeinSize = size;
+        ore.gregVeinDensity = density;
+    }
+
+    private void greg(String name, int weight, int size, int density, int minY, int maxY) {
+        greg(name, weight, size, density);
+        Ore ore = find(name);
+        ore.gregMinY = minY;
+        ore.gregMaxY = maxY;
+    }
+
+    private Ore find(String name) {
+        for (Ore ore : ores) {
+            if (ore.name.equals(name)) return ore;
+        }
+        throw new IllegalArgumentException("Unknown ore " + name);
     }
 
 }

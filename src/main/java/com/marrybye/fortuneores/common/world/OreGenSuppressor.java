@@ -27,6 +27,7 @@ import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.common.config.Config;
 import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
 import com.marrybye.fortuneores.common.ore.ForeignOreBlock;
+import com.marrybye.fortuneores.common.ore.HostRock;
 import com.marrybye.fortuneores.common.ore.Ore;
 import com.marrybye.fortuneores.common.ore.OreNames;
 
@@ -34,7 +35,8 @@ import cpw.mods.fml.common.eventhandler.Event.Result;
 import cpw.mods.fml.common.eventhandler.SubscribeEvent;
 
 /**
- * Suppresses foreign ore generation per ore for {@link Ore#suppressesForeignGen()} ores, which are the
+ * Suppresses or, in {@link com.marrybye.fortuneores.common.config.OreGenMode#REPLACE}, converts foreign ore generation.
+ * Suppression applies to {@link Ore#suppressesForeignGen()} ores, which are the
  * {@link com.marrybye.fortuneores.common.config.OreGenMode#CUSTOM} and
  * {@link com.marrybye.fortuneores.common.config.OreGenMode#DISABLED} modes. The standard
  * {@link OreGenEvent.GenerateMinable} event covers vanilla and modded veins, while the strict layer hooks
@@ -66,6 +68,8 @@ public class OreGenSuppressor {
     private static volatile EventTables eventTables;
     /** Foreign ore block -> which of its 16 metadata values belong to a suppressed ore. */
     private static volatile Map<Block, boolean[]> suppressBlocks = Collections.emptyMap();
+    /** Foreign ore block -> the ore whose block takes its place, per metadata value. */
+    private static volatile Map<Block, Ore[]> replaceBlocks = Collections.emptyMap();
     /** False until the block table has found at least one block worth checking; keeps the hook free. */
     private static volatile boolean blockTableActive;
     private static volatile boolean blockTableBuilt;
@@ -85,10 +89,7 @@ public class OreGenSuppressor {
     /** Rebuilds the event and block suppression tables after a runtime configuration change. */
     public static synchronized void rebuild() {
         eventTables = createEventTables();
-        Map<Block, boolean[]> blocks = createBlockTable();
-        suppressBlocks = Collections.unmodifiableMap(blocks);
-        blockTableActive = !blocks.isEmpty();
-        blockTableBuilt = true;
+        createBlockTables();
     }
 
     /** Maps this mod's ore name onto the vanilla ore-gen {@link EventType} it corresponds to, or {@code null}. */
@@ -241,7 +242,6 @@ public class OreGenSuppressor {
 
     /** Called from {@link com.marrybye.fortuneores.mixins.MixinChunkProviderServer} around chunk population. */
     public static void beginWorldGen() {
-        if (!Config.strictOreGenSuppression) return;
         if (!blockTableBuilt) buildBlockTable();
         WORLD_GEN_DEPTH.get()[0]++;
     }
@@ -267,18 +267,14 @@ public class OreGenSuppressor {
         if (!world.blockExists(x, y, z)) return false;
 
         Block existing = world.getBlock(x, y, z);
-        Block deepslate = FortuneOres.deepslateBlock;
-        boolean naturalHost = existing == Blocks.stone || existing == Blocks.netherrack
-            || existing == Blocks.end_stone
-            || (deepslate != null && existing == deepslate)
+        boolean naturalHost = HostRock.indexOf(existing, world.getBlockMetadata(x, y, z)) >= 0
             // Gravel ores (Tinkers' Construct) lie on the surface and replace dirt, plants and air alike.
             || block instanceof BlockFalling
             // Modded host rocks (Underground Biomes, BoP, Chisel, ...) answer isReplaceableOreGen for the
             // reference host block they replace; the target argument is the rock being replaced, not the ore.
             || existing.isReplaceableOreGen(world, x, y, z, Blocks.stone)
             || existing.isReplaceableOreGen(world, x, y, z, Blocks.netherrack)
-            || existing.isReplaceableOreGen(world, x, y, z, Blocks.end_stone)
-            || (deepslate != null && existing.isReplaceableOreGen(world, x, y, z, deepslate));
+            || existing.isReplaceableOreGen(world, x, y, z, Blocks.end_stone);
         if (naturalHost && Config.debugLogging) {
             FortuneOres.debug(
                 "Suppressed foreign ore placement %s:%d at (%d, %d, %d) in dimension %d.",
@@ -293,41 +289,79 @@ public class OreGenSuppressor {
     }
 
     /**
+     * Puts this mod's block where a foreign ore is about to generate, if that ore is in REPLACE mode. Returns false
+     * when the placement is none of our business: outside of chunk population, or not into rock, which leaves
+     * structures and the gravel ores on the surface alone.
+     */
+    public static boolean replace(World world, int x, int y, int z, Block block, int meta) {
+        if (!blockTableActive || WORLD_GEN_DEPTH.get()[0] <= 0) return false;
+
+        Ore[] metas = replaceBlocks.get(block);
+        if (metas == null || meta < 0 || meta >= metas.length || metas[meta] == null) return false;
+        return WorldGenOres.place(world, x, y, z, metas[meta]);
+    }
+
+    /**
      * Collects every foreign block registered under a suppression name of an ore in CUSTOM or DISABLED mode, plus its
      * vanilla and foreign blocks. Built lazily on the first chunk population and refreshed after config changes.
      */
     private static synchronized void buildBlockTable() {
-        if (blockTableBuilt) return;
-        Map<Block, boolean[]> blocks = createBlockTable();
-        suppressBlocks = Collections.unmodifiableMap(blocks);
-        blockTableActive = !blocks.isEmpty();
-        blockTableBuilt = true;
+        if (!blockTableBuilt) createBlockTables();
     }
 
-    /** Builds a fresh foreign-block table from the current configuration. */
-    private static Map<Block, boolean[]> createBlockTable() {
-        Map<Block, boolean[]> blocks = new HashMap<Block, boolean[]>();
+    /** Builds both foreign-block tables from the current configuration. */
+    private static void createBlockTables() {
+        Map<Block, boolean[]> suppressed = new HashMap<Block, boolean[]>();
+        Map<Block, Ore[]> replaced = new HashMap<Block, Ore[]>();
         Set<String> claimedPrimary = claimedPrimaryNames();
 
         for (Ore ore : FortuneOres.oreStorage) {
-            if (!ore.suppressesForeignGen()) continue;
+            boolean suppresses = ore.suppressesForeignGen();
+            if (!suppresses && !ore.replacesForeignGen()) continue;
 
-            for (String oreName : suppressionNames(ore, claimedPrimary)) {
-                if (!OreDictionary.doesOreNameExist(oreName)) continue;
-                for (ItemStack stack : OreDictionary.getOres(oreName)) {
-                    if (stack == null || stack.getItem() == null) continue;
-                    mark(blocks, Block.getBlockFromItem(stack.getItem()), stack.getItemDamage());
+            Map<Block, boolean[]> own = foreignBlocks(ore, claimedPrimary);
+            for (Map.Entry<Block, boolean[]> entry : own.entrySet()) {
+                boolean[] metas = entry.getValue();
+                for (int meta = 0; meta < metas.length; meta++) {
+                    if (!metas[meta]) continue;
+                    if (suppresses) mark(suppressed, entry.getKey(), meta);
+                    else markReplaced(replaced, entry.getKey(), meta, ore);
                 }
             }
-
-            // Vanilla ore states that are not in the ore dictionary themselves (lit redstone ore).
-            if (ore.vanillaBlocks != null) {
-                for (Block block : ore.vanillaBlocks) mark(blocks, block, OreDictionary.WILDCARD_VALUE);
-            }
-
-            // Ores their own mod never puts in the ore dictionary, addressed by registry id instead.
-            for (ForeignOreBlock foreign : ore.foreignBlocks) mark(blocks, foreign.block, foreign.meta);
         }
+        suppressBlocks = Collections.unmodifiableMap(suppressed);
+        replaceBlocks = Collections.unmodifiableMap(replaced);
+        blockTableActive = !suppressed.isEmpty() || !replaced.isEmpty();
+        blockTableBuilt = true;
+    }
+
+    private static void markReplaced(Map<Block, Ore[]> blocks, Block block, int meta, Ore ore) {
+        Ore[] metas = blocks.get(block);
+        if (metas == null) {
+            metas = new Ore[16];
+            blocks.put(block, metas);
+        }
+        if (metas[meta] == null) metas[meta] = ore;
+    }
+
+    /** Every foreign block and metadata value that is this ore. */
+    private static Map<Block, boolean[]> foreignBlocks(Ore ore, Set<String> claimedPrimary) {
+        Map<Block, boolean[]> blocks = new HashMap<Block, boolean[]>();
+        for (String oreName : suppressionNames(ore, claimedPrimary)) {
+            if (!OreDictionary.doesOreNameExist(oreName)) continue;
+            for (ItemStack stack : OreDictionary.getOres(oreName)) {
+                if (stack == null || stack.getItem() == null) continue;
+                mark(blocks, Block.getBlockFromItem(stack.getItem()), stack.getItemDamage());
+            }
+        }
+
+        // Vanilla ore states that are not in the ore dictionary themselves (lit redstone ore).
+        if (ore.vanillaBlocks != null) {
+            for (Block block : ore.vanillaBlocks) mark(blocks, block, OreDictionary.WILDCARD_VALUE);
+        }
+
+        // Ores their own mod never puts in the ore dictionary, addressed by registry id instead.
+        for (ForeignOreBlock foreign : ore.foreignBlocks) mark(blocks, foreign.block, foreign.meta);
         return blocks;
     }
 

@@ -452,12 +452,17 @@ public class OreSwapper {
     }
 
     /**
-     * Puts this mod's chunks back when another mod already turned them into its own raw ore. Et Futurum Requiem does so
+     * Puts this mod's drop back when another mod already turned it into its own raw ore. Et Futurum Requiem does so
      * for every drop tagged {@code oreIron}, {@code oreGold} or {@code oreCopper}, at the highest event priority.
      */
     private static void restoreOwnDrops(HarvestDropsEvent event) {
-        Ore ore = ((BlockFortuneOre) event.block).oreAt(event.blockMetadata);
-        if (ore == null || !ore.swapsDrops() || containsChunk(event.drops)) return;
+        BlockFortuneOre block = (BlockFortuneOre) event.block;
+        Ore ore = block.ore;
+        ItemStack expected = ore.swapsDrops() ? new ItemStack(FortuneOres.itemChunk, 1, ore.meta)
+            : ore.finishedDrop != null ? ore.finishedDrop : ore.blockStack(0);
+        for (ItemStack drop : event.drops) {
+            if (drop != null && drop.isItemEqual(expected)) return;
+        }
 
         DropStorage entry = storageFor(ore, false, new HashMap<Ore, MaterialInfo>());
         Tables current = currentTables();
@@ -470,9 +475,13 @@ public class OreSwapper {
         }
         if (!replaced) return;
 
+        if (ore.dropsItself()) {
+            event.drops.add(expected);
+            return;
+        }
         int count = Drops.recallRoll(event.block, event.blockMetadata);
         if (count < 0) count = Drops.rollChunks(ore, event.fortuneLevel, event.world.rand);
-        Drops.addStackedDrops(event.drops, FortuneOres.itemChunk, ore.meta, count);
+        block.addDrops(event.drops, count);
     }
 
     /**
@@ -493,6 +502,8 @@ public class OreSwapper {
 
         Ore ore = oreOfForXp(currentTables(), event.block, event.blockMetadata);
         if (ore == null) return;
+        // Without raw ore an iron ore block still drops itself; experience would make it an endless farm.
+        if (!ore.swapsDrops() && dropsItself(event)) return;
 
         boolean silkTouch = event.block
             .canSilkHarvest(event.world, player, event.x, event.y, event.z, event.blockMetadata)
@@ -511,6 +522,15 @@ public class OreSwapper {
                 ore.name);
         }
         event.setExpToDrop(xp);
+    }
+
+    /** Whether the block pays out itself. Asks for the real drops: many mods only override {@code getDrops}. */
+    private static boolean dropsItself(BlockEvent.BreakEvent event) {
+        Item own = Item.getItemFromBlock(event.block);
+        for (ItemStack drop : event.block.getDrops(event.world, event.x, event.y, event.z, event.blockMetadata, 0)) {
+            if (drop != null && drop.getItem() == own) return true;
+        }
+        return false;
     }
 
     /** The ore a mined block belongs to through the XP table (independent of EnableRawOre), or null. */

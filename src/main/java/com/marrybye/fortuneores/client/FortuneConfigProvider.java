@@ -8,7 +8,12 @@ import java.util.Locale;
 import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.common.config.Config;
 import com.marrybye.fortuneores.common.config.OreGenMode;
+import com.marrybye.fortuneores.common.config.OreVeinType;
+import com.marrybye.fortuneores.common.config.PatternAnimation;
+import com.marrybye.fortuneores.common.config.VeinType;
+import com.marrybye.fortuneores.common.ore.HostRock;
 import com.marrybye.fortuneores.common.ore.Ore;
+import com.marrybye.fortuneores.common.ore.OreLooks;
 import com.marrybye.fortuneores.common.world.BiomeFilter;
 import com.marrybye.mbui.api.MbConfigCategory;
 import com.marrybye.mbui.api.MbConfigScreenBuilder;
@@ -56,22 +61,47 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             () -> Config.strictOreGenSuppression,
             value -> Config.strictOreGenSuppression = value,
             true);
-        builder.string(
+        builder.enumCycle(
             general,
-            "config.fortuneores.deepslateBlockId",
-            "config.fortuneores.deepslateBlockId.tooltip",
-            () -> Config.deepslateBlockId,
-            value -> Config.deepslateBlockId = value,
-            "etfuturum:deepslate");
+            "config.fortuneores.genMode",
+            "config.fortuneores.genMode.tooltip",
+            () -> Config.genMode,
+            value -> Config.genMode = value,
+            OreGenMode.REPLACE,
+            new OreGenMode[] { OreGenMode.VANILLA, OreGenMode.REPLACE, OreGenMode.CUSTOM, OreGenMode.DISABLED });
+        builder.bool(
+            general,
+            "config.fortuneores.rawOreForAll",
+            "config.fortuneores.rawOreForAll.tooltip",
+            () -> Config.rawOreForAll,
+            value -> Config.rawOreForAll = value,
+            false);
+        builder.enumCycle(
+            general,
+            "config.fortuneores.veinType",
+            "config.fortuneores.veinType.tooltip",
+            () -> Config.veinType,
+            value -> Config.veinType = value,
+            VeinType.VANILLA,
+            VeinType.values());
         builder.integer(
             general,
-            "config.fortuneores.deepslateMaxY",
-            "config.fortuneores.deepslateMaxY.tooltip",
-            () -> Config.deepslateMaxY,
-            value -> Config.deepslateMaxY = clamp(value, 0, 255),
-            22,
-            0,
-            255);
+            "config.fortuneores.gregVeinSpacing",
+            "config.fortuneores.gregVeinSpacing.tooltip",
+            () -> Config.gregVeinSpacing,
+            value -> Config.gregVeinSpacing = clamp(value, 1, 32),
+            3,
+            1,
+            32);
+        builder.integer(
+            general,
+            "config.fortuneores.gregVeinChance",
+            "config.fortuneores.gregVeinChance.tooltip",
+            () -> Config.gregVeinChance,
+            value -> Config.gregVeinChance = clamp(value, 1, 100),
+            100,
+            1,
+            100);
         builder.bool(
             general,
             "config.fortuneores.debugLogging",
@@ -79,6 +109,19 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             () -> Config.debugLogging,
             value -> Config.debugLogging = value,
             false);
+
+        // One field per rock: the whole list is longer than a text field can hold.
+        MbConfigCategory rocks = builder.category("rocks", "config.fortuneores.category.rocks", UiIcons.DIAMOND_ORE);
+        for (int i = 0; i < HostRock.MAX_ROCKS; i++) {
+            final int index = i;
+            builder.string(
+                rocks,
+                "config.fortuneores.hostRock." + (i + 1),
+                "config.fortuneores.hostRock.tooltip",
+                () -> rock(Config.hostRocks, index),
+                value -> setRock(index, value),
+                rock(Config.defaultHostRocks(), index));
+        }
 
         MbConfigCategory ores = builder.category("ores", "config.fortuneores.category.ores", UiIcons.DIAMOND_ORE);
         for (Ore ore : FortuneOres.oreStorage) {
@@ -125,7 +168,10 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             value -> Config.oreDictTooltips = value,
             false);
 
-        builder.onSave(Config::save);
+        builder.onSave(() -> {
+            Config.save();
+            OreSprites.reloadIfChanged();
+        });
     }
 
     private void buildOre(MbConfigScreenBuilder builder, MbConfigCategory parent, final Ore ore) {
@@ -138,22 +184,118 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             "config.fortuneores.ore.enableRawOre",
             "config.fortuneores.ore.enableRawOre.tooltip",
             () -> ore.enableRawOre,
-            value -> {
-                ore.enableRawOre = value;
-                ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
-            },
+            value -> ore.enableRawOre = value,
             defaults == null ? ore.enableRawOre : defaults.enableRawOre);
         builder.enumCycle(
             category,
             "config.fortuneores.ore.genMode",
             "config.fortuneores.ore.genMode.tooltip",
             () -> ore.genMode,
-            value -> {
-                ore.genMode = value;
-                ore.enabled = ore.enableRawOre || ore.genMode == OreGenMode.CUSTOM;
-            },
+            value -> ore.genMode = value,
             defaults == null ? ore.genMode : defaults.genMode,
             OreGenMode.values());
+        builder.bool(
+            category,
+            "config.fortuneores.ore.dropFinishedItem",
+            "config.fortuneores.ore.dropFinishedItem.tooltip",
+            () -> ore.dropFinishedItem,
+            value -> ore.dropFinishedItem = value,
+            defaults == null ? ore.dropFinishedItem : defaults.dropFinishedItem);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.texturePattern",
+            "config.fortuneores.ore.texturePattern.tooltip",
+            () -> ore.texturePattern,
+            value -> ore.texturePattern = clamp(value, 1, OreLooks.PATTERN_COUNT),
+            defaults == null ? ore.texturePattern : defaults.texturePattern,
+            1,
+            OreLooks.PATTERN_COUNT);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.rawTexturePattern",
+            "config.fortuneores.ore.rawTexturePattern.tooltip",
+            () -> ore.rawTexturePattern,
+            value -> ore.rawTexturePattern = clamp(value, 1, OreLooks.RAW_PATTERN_COUNT),
+            defaults == null ? ore.rawTexturePattern : defaults.rawTexturePattern,
+            1,
+            OreLooks.RAW_PATTERN_COUNT);
+        builder.string(
+            category,
+            "config.fortuneores.ore.textureColor",
+            "config.fortuneores.ore.textureColor.tooltip",
+            () -> Config.formatColor(ore.textureColor),
+            value -> {
+                int color = Config.parseColor(value);
+                if (color >= 0) ore.textureColor = color;
+            },
+            Config.formatColor(defaults == null ? ore.textureColor : defaults.textureColor));
+        builder.enumCycle(
+            category,
+            "config.fortuneores.ore.textureAnimation",
+            "config.fortuneores.ore.textureAnimation.tooltip",
+            () -> ore.textureAnimation,
+            value -> ore.textureAnimation = value,
+            defaults == null ? ore.textureAnimation : defaults.textureAnimation,
+            PatternAnimation.values());
+        builder.enumCycle(
+            category,
+            "config.fortuneores.ore.veinType",
+            "config.fortuneores.ore.veinType.tooltip",
+            () -> ore.veinType,
+            value -> ore.veinType = value,
+            defaults == null ? ore.veinType : defaults.veinType,
+            OreVeinType.values());
+        builder.integer(
+            category,
+            "config.fortuneores.ore.gregVeinWeight",
+            "config.fortuneores.ore.gregVeinWeight.tooltip",
+            () -> ore.gregVeinWeight,
+            value -> ore.gregVeinWeight = clamp(value, 0, 1000),
+            defaults == null ? ore.gregVeinWeight : defaults.gregVeinWeight,
+            0,
+            1000);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.gregVeinSize",
+            "config.fortuneores.ore.gregVeinSize.tooltip",
+            () -> ore.gregVeinSize,
+            value -> ore.gregVeinSize = clamp(value, 1, 64),
+            defaults == null ? ore.gregVeinSize : defaults.gregVeinSize,
+            1,
+            64);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.gregVeinDensity",
+            "config.fortuneores.ore.gregVeinDensity.tooltip",
+            () -> ore.gregVeinDensity,
+            value -> ore.gregVeinDensity = clamp(value, 1, 32),
+            defaults == null ? ore.gregVeinDensity : defaults.gregVeinDensity,
+            1,
+            32);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.gregMinY",
+            "config.fortuneores.ore.gregMinY.tooltip",
+            () -> ore.gregMinY,
+            value -> {
+                ore.gregMinY = clamp(value, -1, 255);
+                if (ore.gregMaxY >= 0 && ore.gregMaxY < ore.gregMinY) ore.gregMaxY = ore.gregMinY;
+            },
+            defaults == null ? ore.gregMinY : defaults.gregMinY,
+            -1,
+            255);
+        builder.integer(
+            category,
+            "config.fortuneores.ore.gregMaxY",
+            "config.fortuneores.ore.gregMaxY.tooltip",
+            () -> ore.gregMaxY,
+            value -> {
+                int height = clamp(value, -1, 255);
+                ore.gregMaxY = height >= 0 && height < ore.gregMinY ? ore.gregMinY : height;
+            },
+            defaults == null ? ore.gregMaxY : defaults.gregMaxY,
+            -1,
+            255);
         builder.bool(
             category,
             "config.fortuneores.ore.enableFortune",
@@ -383,6 +525,17 @@ public class FortuneConfigProvider implements MbConfigScreenProvider {
             () -> joinRules(ore.foreignBlockIds.toArray(new String[0])),
             value -> ore.foreignBlockIds = new ArrayList<String>(Arrays.asList(splitRules(value))),
             defaults == null ? "" : joinRules(defaults.foreignBlockIds));
+    }
+
+    private static String rock(String[] rocks, int index) {
+        return index < rocks.length && !Config.NO_ROCK.equals(rocks[index]) ? rocks[index] : "";
+    }
+
+    private static void setRock(int index, String value) {
+        // Config.save() trims the unused numbers at the end again.
+        String[] rocks = Arrays.copyOf(Config.hostRocks, Math.max(Config.hostRocks.length, index + 1));
+        rocks[index] = value;
+        Config.hostRocks = rocks;
     }
 
     private static int clamp(int value, int min, int max) {

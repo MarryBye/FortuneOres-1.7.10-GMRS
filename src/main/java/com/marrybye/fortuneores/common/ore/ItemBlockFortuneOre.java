@@ -1,10 +1,17 @@
 package com.marrybye.fortuneores.common.ore;
 
+import java.util.List;
+
 import net.minecraft.block.Block;
+import net.minecraft.entity.player.EntityPlayer;
+import net.minecraft.item.Item;
 import net.minecraft.item.ItemBlock;
 import net.minecraft.item.ItemStack;
 
-/** ItemBlock giving each metadata of {@link BlockFortuneOre} its own name and inventory icon. */
+import cpw.mods.fml.relauncher.Side;
+import cpw.mods.fml.relauncher.SideOnly;
+
+/** ItemBlock that keeps the rock of a {@link BlockFortuneOre} and names it in the tooltip. */
 public class ItemBlockFortuneOre extends ItemBlock {
 
     public ItemBlockFortuneOre(Block block) {
@@ -18,12 +25,14 @@ public class ItemBlockFortuneOre extends ItemBlock {
         return meta;
     }
 
+    @SuppressWarnings({ "unchecked", "rawtypes" })
+    @SideOnly(Side.CLIENT)
     @Override
-    public String getUnlocalizedName(ItemStack stack) {
-        Block block = Block.getBlockFromItem(this);
-        if (block instanceof BlockFortuneOre) {
-            return super.getUnlocalizedName() + "." + ((BlockFortuneOre) block).nameSuffix(stack.getItemDamage());
-        }
-        return super.getUnlocalizedName();
+    public void addInformation(ItemStack stack, EntityPlayer player, List lines, boolean advanced) {
+        HostRock rock = ((BlockFortuneOre) field_150939_a).rockAt(stack.getItemDamage());
+        if (rock == null || rock.index == 0) return;
+
+        Item item = Item.getItemFromBlock(rock.block);
+        if (item != null) lines.add(new ItemStack(item, 1, rock.meta).getDisplayName());
     }
 }

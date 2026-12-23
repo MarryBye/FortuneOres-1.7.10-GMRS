@@ -11,14 +11,16 @@ import net.minecraft.item.ItemStack;
 import net.minecraft.util.IIcon;
 
 import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.client.OreSprites;
 
 import cpw.mods.fml.relauncher.Side;
 import cpw.mods.fml.relauncher.SideOnly;
 
 /**
- * The ore chunks - the raw form every handled ore drops - as one item with a metadata value per ore. Only the enabled
- * ores take part: a disabled one keeps its metadata slot (the slots are baked into existing worlds) but gets no name,
- * no icon on the item atlas and no entry in the creative tab.
+ * The ore chunks - the raw form every handled ore drops - as one item with a metadata value per ore. Only the ores with
+ * raw ore switched on take part: any other one keeps its metadata slot (the slots are baked into existing worlds) but
+ * gets no name, no
+ * icon and no entry in the creative tab. The icons are tinted patterns, see {@link OreSprites}.
  */
 public class ItemChunk extends Item {
 
@@ -56,7 +58,7 @@ public class ItemChunk extends Item {
             Ore ore = FortuneOres.oreStorage.get(i);
             nameStorage.add(
                 i,
-                ore.isActive() ? "item.orechunks." + ore.name.toLowerCase(Locale.ROOT) : "item.orechunks.mysterious");
+                ore.hasChunk() ? "item.orechunks." + ore.name.toLowerCase(Locale.ROOT) : "item.orechunks.mysterious");
         }
     }
 
@@ -65,12 +67,10 @@ public class ItemChunk extends Item {
     public void registerIcons(IIconRegister iconRegister) {
         mysterious = iconRegister.registerIcon(FortuneOres.MODID + ":fallback");
         iconStorage = new ArrayList<IIcon>();
-        // Only the enabled ores get a sprite. The mod ships well over a hundred chunk textures, and an ore that is
-        // switched off has no way of ever reaching an inventory - registering its icon would only cost atlas space.
+        // Only the ores with raw ore get a sprite: any other one has no way of ever reaching an inventory.
         for (int i = 0; i < FortuneOres.nextMeta; i++) {
             Ore ore = FortuneOres.oreStorage.get(i);
-            iconStorage
-                .add(i, ore.isActive() ? iconRegister.registerIcon(FortuneOres.MODID + ":" + ore.texture) : null);
+            iconStorage.add(i, ore.hasChunk() ? OreSprites.registerRaw(iconRegister, ore) : null);
         }
     }
 
@@ -93,7 +93,7 @@ public class ItemChunk extends Item {
             // Disabled ores keep their metadata slot but are not part of the game any more, so they stay out of the
             // creative tab (and out of NEI, which reads the same list).
             if (!FortuneOres.oreStorage.get(i)
-                .isActive()) continue;
+                .hasChunk()) continue;
 
             list.add(new ItemStack(this, 1, i));
         }

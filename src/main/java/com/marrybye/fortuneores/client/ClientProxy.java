@@ -16,5 +16,6 @@ public class ClientProxy extends CommonProxy {
     public void preInit(FMLPreInitializationEvent event) {
         MbUiRegistry.register(new FortuneConfigProvider());
         MinecraftForge.EVENT_BUS.register(new OreTooltipHandler());
+        MinecraftForge.EVENT_BUS.register(new OreSprites());
     }
 }

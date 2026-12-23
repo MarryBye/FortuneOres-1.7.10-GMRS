@@ -1,24 +1,27 @@
 package com.marrybye.fortuneores.common.ore;
 
 import java.util.ArrayList;
-import java.util.EnumSet;
-import java.util.Locale;
+import java.util.List;
 
 import net.minecraft.block.Block;
 import net.minecraft.item.ItemStack;
 
 import com.marrybye.fortuneores.FortuneOres;
+import com.marrybye.fortuneores.common.config.Config;
 import com.marrybye.fortuneores.common.config.OreGenMode;
+import com.marrybye.fortuneores.common.config.OreVeinType;
+import com.marrybye.fortuneores.common.config.PatternAnimation;
+import com.marrybye.fortuneores.common.config.VeinType;
 import com.marrybye.fortuneores.common.world.BiomeFilter;
 import com.marrybye.fortuneores.common.world.OreSwapper;
 
 public class Ore {
 
     public String name;
-    public String texture;
     public int meta;
     /**
-     * Derived from the config: {@code enableRawOre || genMode == CUSTOM}. Says nothing about the pack having the
+     * Derived from the config: raw ore is on or the mode uses the mod's own block. Says nothing about the pack having
+     * the
      * material.
      */
     public boolean enabled;
@@ -31,24 +34,37 @@ public class Ore {
 
     // ---- Handling switches ---------------------------------------------------------------------------------------
     /** Swap the drops of a matching mined ore block (this mod's, vanilla, or another mod's) to this ore's chunk. */
-    public boolean enableRawOre = true;
+    public boolean enableRawOre = false;
+    /** Without raw ore, drop the gem, crystal or dust inside instead of the ore block (diamond, coal, amber, ...). */
+    public boolean dropFinishedItem = false;
     /**
-     * World-generation mode: {@link OreGenMode#VANILLA} leaves foreign generation untouched and generates no own veins,
-     * {@link OreGenMode#CUSTOM} generates own veins and suppresses foreign generation, and {@link OreGenMode#DISABLED}
-     * suppresses foreign generation without generating own veins or registering own blocks.
+     * The item {@link #dropFinishedItem} stands for in this pack, or {@code null} when the switch is off or the pack
+     * has none; refreshed by {@code FortuneOres#resolveFinishedDrops}.
      */
-    public OreGenMode genMode = OreGenMode.VANILLA;
+    public ItemStack finishedDrop;
+    /** World-generation setting of this ore; {@link #mode()} is what applies. */
+    public OreGenMode genMode = OreGenMode.DEFAULT;
     /** Apply the Fortune enchantment to this ore's chunk drops. */
     public boolean enableFortune = true;
     /** Maximum chunks with Fortune, or 0 for no cap. */
     public int maxDropWithFortune = 0;
 
-    /** True when the ore was in {@link OreGenMode#CUSTOM} during pre-init, the only moment blocks can be registered. */
-    private boolean customRegistered;
-    /** The hosts whose blocks were registered for this ore in pre-init; anything else needs a restart. */
-    private final EnumSet<OreHost> registeredHosts = EnumSet.noneOf(OreHost.class);
+    /**
+     * The generated blocks, one per 16 host rocks, or {@code null} when the ore's mode used no own block
+     * during pre-init - the only moment blocks can be registered.
+     */
+    private Block[] blocks;
 
-    // ---- World generation (every ore generates its own block when genMode == CUSTOM) -----------------------------
+    // ---- Look of the generated block, client only ------------------------------------------------------------------
+    /** Number of the colourless ore pattern, see {@link OreLooks#PATTERN_COUNT}. */
+    public int texturePattern = 1;
+    /** Number of the colourless raw ore pattern, see {@link OreLooks#RAW_PATTERN_COUNT}. */
+    public int rawTexturePattern = 1;
+    /** Colour of both patterns, {@code 0xRRGGBB}. */
+    public int textureColor = 0xFFFFFF;
+    public PatternAnimation textureAnimation = PatternAnimation.NONE;
+
+    // ---- World generation (every ore generates its own block in CUSTOM) -----------------------------
     public int minY = 4;
     public int maxY = 32;
     public int veinSize = 6;
@@ -59,6 +75,17 @@ public class Ore {
      * vein roughly every fourth chunk.
      */
     public int veinChance = 100;
+    /** Vein shape of this ore; DEFAULT follows {@link Config#veinType}. */
+    public OreVeinType veinType = OreVeinType.DEFAULT;
+    /** Greg veins: how often this ore is drawn compared with the others; 0 never. */
+    public int gregVeinWeight = 20;
+    /** Greg veins: how far the vein may reach past its seed chunk, in blocks. */
+    public int gregVeinSize = 16;
+    /** Greg veins: how tightly the vein is packed. */
+    public int gregVeinDensity = 2;
+    /** Greg veins: height band, {@code -1} meaning "use {@link #minY}/{@link #maxY}". */
+    public int gregMinY = -1;
+    public int gregMaxY = -1;
     /** Per-dimension toggles: Overworld also covers modded stone/deepslate dimensions; Nether = -1; End = 1. */
     public boolean spawnOverworld = true;
     public boolean spawnNether = true;
@@ -122,27 +149,86 @@ public class Ore {
         return enabled && materialFound;
     }
 
-    /** Records that this ore takes part in block registration; called once per CUSTOM ore in pre-init. */
-    public void markCustomRegistered() {
-        customRegistered = true;
+    /** Hands over the blocks registered for this ore; called once per CUSTOM ore in pre-init. */
+    public void setBlocks(Block[] blocks) {
+        this.blocks = blocks;
     }
 
-    /** Records that this ore's block was registered for the given host. */
-    public void markHostRegistered(OreHost host) {
-        registeredHosts.add(host);
+    /** The registered blocks, empty when the ore has none. */
+    public Block[] blocks() {
+        return blocks == null ? new Block[0] : blocks;
     }
 
-    /** Whether this ore's block exists for the given host, whatever the current settings say. */
-    public boolean carriesHost(OreHost host) {
-        return materialFound && registeredHosts.contains(host);
+    /** The block carrying the given {@link HostRock} number; its metadata is the number modulo 16. */
+    public Block blockFor(int rock) {
+        return blocks[rock / HostRock.PAGE_SIZE];
+    }
+
+    public ItemStack blockStack(int rock) {
+        return new ItemStack(blockFor(rock), 1, rock % HostRock.PAGE_SIZE);
+    }
+
+    /** The generated block over every rock the pack has; empty for an ore that generates none. */
+    public List<ItemStack> blockStacks() {
+        List<ItemStack> stacks = new ArrayList<ItemStack>();
+        if (!generates()) return stacks;
+        for (int i = 0; i < HostRock.count(); i++) {
+            // Number 0 is what a mined block drops, so it exists even when its rock does not.
+            if (i == 0 || HostRock.get(i) != null) stacks.add(blockStack(i));
+        }
+        return stacks;
+    }
+
+    /** Vein shape after applying the general setting. */
+    public VeinType effectiveVeinType() {
+        if (veinType == OreVeinType.DEFAULT) return Config.veinType;
+        return veinType == OreVeinType.GREG ? VeinType.GREG : VeinType.VANILLA;
+    }
+
+    /** Lowest height of a Greg vein; the Nether/End overrides win over the Greg band. */
+    public int gregMinYFor(int dimensionId) {
+        boolean overridden = dimensionId == -1 && netherMinY >= 0 || dimensionId == 1 && endMinY >= 0;
+        return overridden || gregMinY < 0 ? minYFor(dimensionId) : gregMinY;
+    }
+
+    /** Highest height of a Greg vein; the Nether/End overrides win over the Greg band. */
+    public int gregMaxYFor(int dimensionId) {
+        boolean overridden = dimensionId == -1 && netherMaxY >= 0 || dimensionId == 1 && endMaxY >= 0;
+        int maximum = overridden || gregMaxY < 0 ? maxYFor(dimensionId) : gregMaxY;
+        return Math.max(gregMinYFor(dimensionId), maximum);
+    }
+
+    /** World-generation mode after applying the general setting. */
+    public OreGenMode mode() {
+        return genMode == OreGenMode.DEFAULT ? Config.genMode : genMode;
+    }
+
+    /** Whether raw ore is switched on, for this ore or for all of them. */
+    public boolean rawOre() {
+        return enableRawOre || Config.rawOreForAll;
+    }
+
+    /** Re-derives {@link #enabled} from the settings. */
+    public void refreshEnabled() {
+        enabled = rawOre() || mode().usesOwnBlock();
     }
 
     /**
-     * Whether this ore generates its own block. An ore switched to CUSTOM at runtime has no registered blocks yet, so
-     * it keeps behaving like VANILLA until the next start.
+     * Whether this ore's own block is part of the game. An ore switched to CUSTOM or REPLACE at runtime has no
+     * registered blocks yet, so it keeps behaving like VANILLA until the next start.
      */
     public boolean generates() {
-        return genMode == OreGenMode.CUSTOM && customRegistered && materialFound;
+        return mode().usesOwnBlock() && blocks != null && materialFound;
+    }
+
+    /** Whether this ore generates veins of its own. */
+    public boolean generatesVeins() {
+        return mode() == OreGenMode.CUSTOM && generates();
+    }
+
+    /** Whether foreign ore of this type turns into this mod's block while it generates. */
+    public boolean replacesForeignGen() {
+        return mode() == OreGenMode.REPLACE && generates();
     }
 
     /**
@@ -150,7 +236,12 @@ public class Ore {
      * ore really generates its own replacement; otherwise the material would vanish from the world.
      */
     public boolean suppressesForeignGen() {
-        return genMode == OreGenMode.DISABLED || generates();
+        return mode() == OreGenMode.DISABLED || generatesVeins();
+    }
+
+    /** Whether this ore's chunk is part of the game: raw ore is on, or was on at startup and left chunks behind. */
+    public boolean hasChunk() {
+        return isActive() && (rawOre() || oreDicted);
     }
 
     /**
@@ -158,7 +249,12 @@ public class Ore {
      * no ore-dictionary entry and no recipes, so its chunk would be useless until the next start.
      */
     public boolean swapsDrops() {
-        return enableRawOre && materialFound && oreDicted;
+        return rawOre() && materialFound && oreDicted;
+    }
+
+    /** Whether mining this mod's block hands out the block itself: no raw ore and nothing finished to drop. */
+    public boolean dropsItself() {
+        return !swapsDrops() && finishedDrop == null;
     }
 
     /** True when one mined block can drop more than one chunk, so its chunk needs a neutral ore-dictionary tag. */
@@ -181,49 +277,6 @@ public class Ore {
 
         if (dimensionId == -1) return spawnNether;
         if (dimensionId == 1) return spawnEnd;
-        return spawnOverworld;
-    }
-
-    /**
-     * Whether this ore's block is ever placed for the given host, which is what decides whether that block has to be
-     * registered at all: an ore generating nowhere - or nowhere but the Nether - leaves the other hosts' blocks
-     * unregistered instead of filling the block registry and the texture atlas with variants nothing can place. The
-     * stone and deepslate variants both follow the Overworld toggle, since the generator picks between the two by
-     * height rather than by dimension.
-     */
-    public boolean usesHost(OreHost host) {
-        return generates() && registeredHosts.contains(host) && wantsHost(host);
-    }
-
-    /** Whether the dimension settings ask for the given host, regardless of what has been registered. */
-    public boolean wantsHost(OreHost host) {
-        boolean customDimensions = usesCustomDimensions();
-        switch (host) {
-            case NETHERRACK:
-                return allowsDimension(-1) || customDimensions;
-            case ENDSTONE:
-                return allowsDimension(1) || customDimensions;
-            default:
-                return usesOverworldHosts() || customDimensions;
-        }
-    }
-
-    /** True when {@link #dimensionIds} contains an id other than the vanilla Overworld, Nether or End. */
-    private boolean usesCustomDimensions() {
-        for (int id : dimensionIds) {
-            if (id != 0 && id != -1 && id != 1) return true;
-        }
-        return false;
-    }
-
-    /** True when this ore generates in any dimension the stone/deepslate variants host. */
-    private boolean usesOverworldHosts() {
-        if (dimensionIds.length > 0) {
-            for (int id : dimensionIds) {
-                if (id != -1 && id != 1) return true;
-            }
-            return false;
-        }
         return spawnOverworld;
     }
 
@@ -284,7 +337,6 @@ public class Ore {
 
     public Ore(String oreName, int oreMeta) {
         name = oreName;
-        texture = oreName.toLowerCase(Locale.ROOT);
         meta = oreMeta;
 
         dropCount = 1;
@@ -346,6 +398,17 @@ public class Ore {
 
         public final boolean enableRawOre;
         public final OreGenMode genMode;
+        public final boolean dropFinishedItem;
+        public final int texturePattern;
+        public final int rawTexturePattern;
+        public final int textureColor;
+        public final PatternAnimation textureAnimation;
+        public final OreVeinType veinType;
+        public final int gregVeinWeight;
+        public final int gregVeinSize;
+        public final int gregVeinDensity;
+        public final int gregMinY;
+        public final int gregMaxY;
         public final boolean enableFortune;
         public final int maxDropWithFortune;
         public final boolean enableXpDrop;
@@ -374,6 +437,17 @@ public class Ore {
         private Defaults(Ore ore) {
             enableRawOre = ore.enableRawOre;
             genMode = ore.genMode;
+            dropFinishedItem = ore.dropFinishedItem;
+            texturePattern = ore.texturePattern;
+            rawTexturePattern = ore.rawTexturePattern;
+            textureColor = ore.textureColor;
+            textureAnimation = ore.textureAnimation;
+            veinType = ore.veinType;
+            gregVeinWeight = ore.gregVeinWeight;
+            gregVeinSize = ore.gregVeinSize;
+            gregVeinDensity = ore.gregVeinDensity;
+            gregMinY = ore.gregMinY;
+            gregMaxY = ore.gregMaxY;
             enableFortune = ore.enableFortune;
             maxDropWithFortune = ore.maxDropWithFortune;
             enableXpDrop = ore.enableXpDrop;

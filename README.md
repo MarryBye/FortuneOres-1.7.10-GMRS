@@ -1,10 +1,9 @@
 # Fortune Ores Redropped
 
-Ore drops and ore generation for Minecraft 1.7.10. Mining an ore yields a raw ore chunk instead of the finished item.
-Chunks can be smelted or processed, and Fortune and Silk Touch apply. World generation is configurable per ore with
-three modes: leave foreign generation untouched, generate custom veins with height, biome and dimension filters, or
-disable generation while suppressing foreign ore generation. By default every ore is a raw-ore drop and world
-generation stays on `VANILLA`, so the pack's existing generation is left untouched.
+Ore generation and ore drops for Minecraft 1.7.10. The mod puts its own blocks in place of the ores of Minecraft and
+other mods. It can also generate them itself, in small vanilla-like veins or in huge, rare veins like GregTech's. An ore block takes on the texture of the
+rock it generates in, whether that is stone, deepslate, granite, netherrack or a rock from another mod. Gems and minerals
+drop their finished item, metals drop raw ore. Every ore gives experience according to its rarity.
 
 ## Requirements
 
@@ -30,18 +29,54 @@ inactive when the mod is not installed.
 ## Configuration
 
 Open the mod configuration screen from the Forge mod list. Every option is also stored in `config/fortuneores.cfg`.
-Each ore has `EnableRawOre`, `GenMode`, `EnableFortune`, `MaxDropWithFortune`, `EnableXpDrop`, `XpDropMin`,
-`XpDropMax`, drop and smelt counts, heights, vein shape, dimension toggles, dimension ids and biome rules.
+Everything can be set per ore: generation, veins, heights, dimensions, biomes, drops, experience and looks.
 
-Generation modes: `VANILLA` leaves foreign generation alone, `CUSTOM` generates this mod's ore blocks and suppresses the
-same ore type from Minecraft and other mods, `DISABLED` suppresses foreign generation without generating own blocks.
+### Veins
+
+`VeinType` selects the vein shape for all ores, `OreVeinType` for a single one.
+
+- `VANILLA`: small veins, several per chunk. The vanilla ores use the numbers of Minecraft 1.7.10. Shaped by
+  `OreVeinSize`, `OreVeinsPerChunk` and `OreVeinChance`.
+- `GREG`: flat veins of a single ore, seven blocks thick and up to several chunks wide. There is at most one per 3x3
+  chunks; change that with `GregVeinSpacing` and `GregVeinChance`. Which ore a vein holds is drawn by
+  `GregVeinWeight`; `GregVeinSize`, `GregVeinDensity`, `GregMinY` and `GregMaxY` shape it.
+
+### Looks
+
+- `HostRocks` lists the rocks an ore block can sit in, as `modid:name[:meta]`. An ore shows the texture of its rock, also
+  from a resource pack. The number of a rock is stored in the world, so add new rocks at the end of the list.
+  Inside a rock that is not listed, an ore shows a listed rock next to it, or stone.
+- `TexturePattern` (1-20), `TextureColor` (`RRGGBB`) and `TextureAnimation` (`NONE`, `PULSE`, `SHIMMER`) set the pattern
+  drawn over the rock.
+
+### Drops
+
+- `EnableRawOre` is on for metals and most minerals, and off for ores that drop a finished item: coal, diamond,
+  redstone, lapis, emerald and other gems, quartz of any kind, amber and infused shards. With it, this mod's ore and matching ores of other mods drop raw ore.
+  `RawOreForAll` in the general settings turns it on for every ore the pack uses.
+- The raw ore item is one of 24 colourless patterns, `RawTexturePattern`, tinted with `TextureColor`: 1-8 lumps, 9-19
+  crystals, 20-22 gems, 23 dust, 24 scrap.
+- `DropFinishedItem` makes an ore block without raw ore drop its gem, crystal or dust; otherwise it drops itself.
+  Mined ore blocks always show the first rock and therefore stack. Silk Touch keeps the rock.
+
+### Generation modes
+
+`GenMode` in the general settings decides where every ore comes from. An ore's own `GenMode` is `DEFAULT` and follows it;
+set another value there to treat a single ore differently.
+
+- `CUSTOM`: this mod's veins instead of the same ores from Minecraft and other mods.
+- `REPLACE`, the default: ores of Minecraft and other mods generate by their own rules, in the same places and amounts, but as this
+  mod's blocks. Vein, height and dimension options have no effect. Gravel ores lying on the surface stay as they are.
+- `VANILLA`: other ores are left alone and this mod adds none.
+- `DISABLED`: the ore does not generate at all.
 Fortune can be disabled per ore or capped with `MaxDropWithFortune`; `0` means no cap. Mining experience is on by
-default for every ore and can be disabled or tuned with `EnableXpDrop`, `XpDropMin` and `XpDropMax`; the same range
-applies to this mod's ore blocks and matching vanilla or modded ore blocks. Options whose tooltip mentions a restart
-require a game restart after changing them. Until then, an ore switched to `CUSTOM` keeps the pack's own generation.
+default for every ore and can be disabled or tuned with `EnableXpDrop`, `XpDropMin` and `XpDropMax`: common ores
+give 0-2 like coal, uncommon 1-3, rare 2-5 like lapis, precious stones 3-7 like diamond, the rarest 4-8. The same range
+applies to this mod's ore blocks and matching vanilla or modded ore blocks. An ore block that drops itself gives none. Options whose tooltip mentions a restart
+require a game restart after changing them. Until then, an ore switched to `CUSTOM` or `REPLACE` keeps the pack's own generation.
 
-Generated ore blocks are registered from the configuration, so a server and its clients need the same
-`config/fortuneores.cfg`. A client that lacks blocks registered on the server cannot join.
+Each generated ore registers one block, or two when `HostRocks` has more than 16 entries. A server and its clients need the same
+`config/fortuneores.cfg`: a client that lacks blocks registered on the server cannot join.
 
 ## Installation
 

@@ -21,14 +21,14 @@ public class CTabChunks extends CreativeTabs {
     @Override
     public ItemStack getIconItemStack() {
         if (tabLabel == null) {
-            int meta = 0;
             for (Ore ore : FortuneOres.oreStorage) {
-                if (ore.isActive()) {
-                    meta = ore.meta;
+                if (ore.generates()) {
+                    tabLabel = ore.blockStack(0);
                     break;
                 }
+                if (tabLabel == null && ore.hasChunk()) tabLabel = new ItemStack(FortuneOres.itemChunk, 1, ore.meta);
             }
-            tabLabel = new ItemStack(FortuneOres.itemChunk, 1, meta);
+            if (tabLabel == null) tabLabel = new ItemStack(FortuneOres.itemChunk);
         }
         return tabLabel;
     }

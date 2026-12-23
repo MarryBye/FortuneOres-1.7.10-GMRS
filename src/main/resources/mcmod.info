@@ -3,7 +3,7 @@
 	"modList": [{
 		"modid": "${modId}",
 		"name": "${modName}",
-		"description": "Every ore generates as its own block in stone, deepslate, netherrack and end stone, and breaks into an ore chunk that supports Fortune and Silk Touch. Ores from Minecraft and other mods are either replaced outright or turned into chunks when mined, configurable per ore.",
+		"description": "Replaces the ores of Minecraft and other mods with its own, in vanilla-like veins or in huge, rare GregTech-style veins. Ore blocks take on the texture of the rock they generate in. Generation, drops, colours and patterns are configurable per ore, and ores can drop raw ore chunks instead.",
 		"version": "${modVersion}",
 		"mcversion": "${minecraftVersion}",
 		"url": "https://github.com/MarryBye/FortuneOres-1.7.10-GMRS",

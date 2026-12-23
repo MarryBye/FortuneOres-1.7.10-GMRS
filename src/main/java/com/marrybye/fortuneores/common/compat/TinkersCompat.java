@@ -18,9 +18,7 @@ import net.minecraftforge.fluids.FluidStack;
 
 import com.marrybye.fortuneores.FortuneOres;
 import com.marrybye.fortuneores.common.config.Config;
-import com.marrybye.fortuneores.common.ore.BlockFortuneOre;
 import com.marrybye.fortuneores.common.ore.Ore;
-import com.marrybye.fortuneores.common.ore.OreHost;
 
 import cpw.mods.fml.common.FMLLog;
 import cpw.mods.fml.common.Loader;
@@ -121,29 +119,24 @@ public final class TinkersCompat {
         int dropCount = Math.max(1, ore.dropCount);
         int temperature = smeltery.temperatureOf(fluid);
 
-        int offset = ore.meta % BlockFortuneOre.GROUP_SIZE;
         // What the smeltery shows melting inside itself. The ore's own block when the pack generates one, so the
         // animation matches what was mined; Tinkers' own render block for the fluid otherwise.
-        Block renderBlock = ore.usesHost(OreHost.STONE) ? OreHost.STONE.blockFor(ore) : null;
-        int renderMeta = renderBlock != null ? offset : smeltery.renderMetaOf(fluid);
+        Block renderBlock = ore.generates() ? ore.blockFor(0) : null;
+        int renderMeta = renderBlock != null ? 0 : smeltery.renderMetaOf(fluid);
         if (renderBlock == null) renderBlock = smeltery.renderBlockOf(fluid);
 
         int recipes = 0;
         int chunkMultiplier = Config.allowProcessing ? multiplier : 1;
         ItemStack chunk = new ItemStack(FortuneOres.itemChunk, 1, ore.meta);
-        if (smeltery.add(chunk, renderBlock, renderMeta, temperature, fluid, unit * chunkMultiplier * smeltCount)) {
+        if (ore.oreDicted
+            && smeltery.add(chunk, renderBlock, renderMeta, temperature, fluid, unit * chunkMultiplier * smeltCount)) {
             recipes++;
         }
 
         int blockAmount = unit * multiplier * dropCount * smeltCount;
-        for (OreHost host : OreHost.values()) {
-            if (!ore.usesHost(host)) continue;
-            Block block = host.blockFor(ore);
-            if (block == null) continue;
-
-            if (smeltery.add(new ItemStack(block, 1, offset), block, offset, temperature, fluid, blockAmount)) {
-                recipes++;
-            }
+        for (ItemStack stack : ore.blockStacks()) {
+            Block block = Block.getBlockFromItem(stack.getItem());
+            if (smeltery.add(stack, block, stack.getItemDamage(), temperature, fluid, blockAmount)) recipes++;
         }
         return recipes;
     }
